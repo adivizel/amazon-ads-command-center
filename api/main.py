@@ -1,0 +1,160 @@
+"""
+Amazon Ads Command Center — FastAPI Backend v2
+Multi-tenant with optional auth (REQUIRE_AUTH env var).
+"""
+
+import json
+import numpy as np
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from typing import Optional
+
+from . import data_service
+from .auth.router import router as auth_router
+from .routes.brands import router as brands_router
+from .routes.organizations import router as orgs_router
+
+
+class NumpyEncoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, (np.integer,)):
+            return int(obj)
+        if isinstance(obj, (np.floating,)):
+            if np.isnan(obj) or np.isinf(obj):
+                return None
+            return float(obj)
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        return super().default(obj)
+
+
+def _json(data):
+    return JSONResponse(content=json.loads(json.dumps(data, cls=NumpyEncoder)))
+
+
+app = FastAPI(title="Amazon Ads Command Center API", version="2.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ── Multi-tenant routers ─────────────────────────────────────
+app.include_router(auth_router)
+app.include_router(brands_router)
+app.include_router(orgs_router)
+
+
+# ── Health ────────────────────────────────────────────────────
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok"}
+
+
+# ── 1. Portfolios ────────────────────────────────────────────
+
+@app.get("/api/v1/portfolios")
+def portfolios():
+    return _json(data_service.get_portfolios())
+
+
+@app.get("/api/v1/portfolios/summary")
+def portfolios_summary(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    compare_start: Optional[str] = None,
+    compare_end: Optional[str] = None,
+):
+    return _json(data_service.get_portfolios_summary(start_date, end_date, compare_start, compare_end))
+
+
+# ── 2. Campaigns ─────────────────────────────────────────────
+
+@app.get("/api/v1/campaigns")
+def campaigns(
+    portfolio: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    compare_start: Optional[str] = None,
+    compare_end: Optional[str] = None,
+    sort_by: str = "spend",
+    sort_dir: str = "desc",
+):
+    return _json(data_service.get_campaigns(portfolio, start_date, end_date, compare_start, compare_end, sort_by, sort_dir))
+
+
+@app.get("/api/v1/campaigns/{campaign_id}/summary")
+def campaign_summary(
+    campaign_id: str,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+):
+    result = data_service.get_campaign_summary(campaign_id, start_date, end_date)
+    if result is None:
+        raise HTTPException(404, f"Campaign '{campaign_id}' not found")
+    return _json(result)
+
+
+# ── 3. Targeting ─────────────────────────────────────────────
+
+@app.get("/api/v1/targeting")
+def targeting(
+    portfolio: Optional[str] = None,
+    campaign_id: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+):
+    return _json(data_service.get_targeting(portfolio, campaign_id, start_date, end_date))
+
+
+# ── 4. Search Terms ──────────────────────────────────────────
+
+@app.get("/api/v1/search-terms")
+def search_terms(
+    portfolio: Optional[str] = None,
+    campaign_id: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    min_clicks: int = 0,
+):
+    return _json(data_service.get_search_terms(portfolio, campaign_id, start_date, end_date, min_clicks))
+
+
+# ── 5. Recommendations ───────────────────────────────────────
+
+@app.get("/api/v1/recommendations")
+def recommendations(
+    portfolio: Optional[str] = None,
+    level: str = "targeting",
+    limit: int = 50,
+):
+    return _json(data_service.get_recommendations(portfolio, level, limit))
+
+
+# ── 6. Saved Views ───────────────────────────────────────────
+
+@app.get("/api/v1/views")
+def list_views():
+    return _json(data_service.list_views())
+
+
+class ViewCreate(BaseModel):
+    name: str
+    config: dict = {}
+
+
+@app.post("/api/v1/views")
+def create_view(body: ViewCreate):
+    return _json(data_service.create_view(body.dict()))
+
+
+@app.delete("/api/v1/views/{view_id}")
+def delete_view(view_id: str):
+    if not data_service.delete_view(view_id):
+        raise HTTPException(404, f"View '{view_id}' not found")
+    return {"ok": True}

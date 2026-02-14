@@ -1,0 +1,31 @@
+import type { Metadata } from "next";
+import { Inter } from "next/font/google";
+import "./globals.css";
+import { Sidebar } from "@/components/sidebar";
+import { TopBar } from "@/components/top-bar";
+import { FiltersProvider } from "@/lib/context";
+
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+
+export const metadata: Metadata = {
+  title: "Ad Command Center · Amazon PPC",
+  description: "Amazon Ads Command Center — Premium PPC Management Dashboard",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className="dark">
+      <body className={`${inter.variable} font-sans antialiased bg-[#0a0a0f] text-white`}>
+        <FiltersProvider>
+          <div className="flex min-h-screen">
+            <Sidebar />
+            <main className="flex-1 ml-[240px] p-6">
+              <TopBar />
+              {children}
+            </main>
+          </div>
+        </FiltersProvider>
+      </body>
+    </html>
+  );
+}

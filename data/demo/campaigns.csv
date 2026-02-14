@@ -1,0 +1,494 @@
+campaign_id,campaign_name,product_family,campaign_type,match_type,daily_budget,status
+C0001,SP | OKB | Auto | Discovery,OKB,SP,auto,68,active
+C0002,SP | OKB | Auto | Close Match,OKB,SP,auto,58,active
+C0003,SP | OKB | Auto | Loose Match,OKB,SP,auto,44,active
+C0004,SP | OKB | Auto | Substitutes,OKB,SP,auto,72,active
+C0005,SP | OKB | Auto | Complements,OKB,SP,auto,37,active
+C0006,SP | OKB | Auto | Research 1,OKB,SP,auto,50,active
+C0007,SP | OKB | Auto | Research 2,OKB,SP,auto,68,active
+C0008,SP | OKB | Auto | Research 3,OKB,SP,auto,48,active
+C0009,SP | OKB | Auto | Seasonal,OKB,SP,auto,52,active
+C0010,SP | OKB | Auto | New Terms,OKB,SP,auto,40,active
+C0011,SP | OKB | Exact | Main Keywords,OKB,SP,exact,114,active
+C0012,SP | OKB | Exact | Long Tail,OKB,SP,exact,60,active
+C0013,SP | OKB | Exact | High Volume,OKB,SP,exact,57,active
+C0014,SP | OKB | Exact | Converters,OKB,SP,exact,47,active
+C0015,SP | OKB | Exact | Brand Terms,OKB,SP,exact,40,active
+C0016,SP | OKB | Exact | Size Variants,OKB,SP,exact,96,active
+C0017,SP | OKB | Exact | Pain Keywords,OKB,SP,exact,97,active
+C0018,SP | OKB | Exact | Sports,OKB,SP,exact,77,active
+C0019,SP | OKB | Exact | Medical,OKB,SP,exact,78,active
+C0020,SP | OKB | Exact | Competitor,OKB,SP,exact,63,active
+C0021,SP | OKB | Exact | Top Performers,OKB,SP,exact,72,active
+C0022,SP | OKB | Exact | Secondary,OKB,SP,exact,45,active
+C0023,SP | OKB | Exact | Niche,OKB,SP,exact,72,active
+C0024,SP | OKB | Exact | Winner Circle,OKB,SP,exact,61,active
+C0025,SP | OKB | Broad | Expansion,OKB,SP,broad,41,active
+C0026,SP | OKB | Broad | Discovery,OKB,SP,broad,40,active
+C0027,SP | OKB | Broad | Category,OKB,SP,broad,43,active
+C0028,SP | OKB | Broad | Seasonal,OKB,SP,broad,55,active
+C0029,SP | OKB | Broad | Generic,OKB,SP,broad,59,active
+C0030,SP | OKB | Broad | Sports,OKB,SP,broad,38,active
+C0031,SP | OKB | Broad | Medical,OKB,SP,broad,34,active
+C0032,SP | OKB | Broad | Competitor,OKB,SP,broad,68,active
+C0033,SP | OKB | Broad | Long Tail,OKB,SP,broad,56,active
+C0034,SP | OKB | Phrase | Core Terms,OKB,SP,phrase,36,active
+C0035,SP | OKB | Phrase | Variations,OKB,SP,phrase,29,active
+C0036,SP | OKB | Phrase | Medical,OKB,SP,phrase,59,active
+C0037,SP | OKB | Phrase | Sports,OKB,SP,phrase,37,active
+C0038,SP | OKB | Phrase | Long Tail,OKB,SP,phrase,45,active
+C0039,SP | OKB | Phrase | Brand,OKB,SP,phrase,41,active
+C0040,SB | OKB | Brand Defense,OKB,SB,headline,46,active
+C0041,SB | OKB | Category,OKB,SB,headline,20,active
+C0042,SB | OKB | Top Terms,OKB,SB,headline,54,active
+C0043,SB | OKB | Competitor,OKB,SB,headline,27,active
+C0044,SB | OKB | Lifestyle,OKB,SB,headline,49,active
+C0045,SB | OKB | Product Line,OKB,SB,headline,45,active
+C0046,SB | OKB | Value Props,OKB,SB,headline,21,active
+C0047,SB | OKB | Problem Solution,OKB,SB,headline,28,active
+C0048,SB | OKB | Best Seller,OKB,SB,headline,37,active
+C0049,SBV | OKB | Top Terms,OKB,SBV,video,34,active
+C0050,SBV | OKB | Category,OKB,SBV,video,24,active
+C0051,SBV | OKB | Lifestyle,OKB,SBV,video,37,active
+C0052,SBV | OKB | Demo,OKB,SBV,video,40,active
+C0053,SBV | OKB | Testimonial,OKB,SBV,video,26,active
+C0054,SBV | OKB | How To,OKB,SBV,video,26,active
+C0055,SBV | OKB | Comparison,OKB,SBV,video,22,active
+C0056,SD | OKB | Retargeting,OKB,SD,display,22,active
+C0057,SD | OKB | Category Targeting,OKB,SD,display,16,active
+C0058,SD | OKB | Competitor ASIN,OKB,SD,display,38,active
+C0059,SD | OKB | Similar Products,OKB,SD,display,20,active
+C0060,SP | 2 Pack | Auto | Discovery,2 Pack,SP,auto,36,active
+C0061,SP | 2 Pack | Auto | Close Match,2 Pack,SP,auto,39,active
+C0062,SP | 2 Pack | Auto | Loose Match,2 Pack,SP,auto,74,active
+C0063,SP | 2 Pack | Auto | Substitutes,2 Pack,SP,auto,46,active
+C0064,SP | 2 Pack | Auto | Research 1,2 Pack,SP,auto,55,active
+C0065,SP | 2 Pack | Auto | Research 2,2 Pack,SP,auto,50,active
+C0066,SP | 2 Pack | Exact | Main Keywords,2 Pack,SP,exact,101,active
+C0067,SP | 2 Pack | Exact | Long Tail,2 Pack,SP,exact,59,active
+C0068,SP | 2 Pack | Exact | High Volume,2 Pack,SP,exact,64,active
+C0069,SP | 2 Pack | Exact | Converters,2 Pack,SP,exact,101,active
+C0070,SP | 2 Pack | Exact | Brand Terms,2 Pack,SP,exact,46,active
+C0071,SP | 2 Pack | Exact | Pain Keywords,2 Pack,SP,exact,99,active
+C0072,SP | 2 Pack | Exact | Posture,2 Pack,SP,exact,81,active
+C0073,SP | 2 Pack | Exact | Bundle,2 Pack,SP,exact,44,active
+C0074,SP | 2 Pack | Exact | Top Performers,2 Pack,SP,exact,82,active
+C0075,SP | 2 Pack | Exact | Secondary,2 Pack,SP,exact,80,active
+C0076,SP | 2 Pack | Broad | Expansion,2 Pack,SP,broad,62,active
+C0077,SP | 2 Pack | Broad | Discovery,2 Pack,SP,broad,66,active
+C0078,SP | 2 Pack | Broad | Category,2 Pack,SP,broad,52,active
+C0079,SP | 2 Pack | Broad | Pain Relief,2 Pack,SP,broad,40,active
+C0080,SP | 2 Pack | Broad | Generic,2 Pack,SP,broad,55,active
+C0081,SP | 2 Pack | Broad | Office,2 Pack,SP,broad,48,active
+C0082,SP | 2 Pack | Phrase | Core Terms,2 Pack,SP,phrase,41,active
+C0083,SP | 2 Pack | Phrase | Variations,2 Pack,SP,phrase,36,active
+C0084,SP | 2 Pack | Phrase | Medical,2 Pack,SP,phrase,65,active
+C0085,SP | 2 Pack | Phrase | Work,2 Pack,SP,phrase,53,active
+C0086,SB | 2 Pack | Brand Defense,2 Pack,SB,headline,54,active
+C0087,SB | 2 Pack | Category,2 Pack,SB,headline,43,active
+C0088,SB | 2 Pack | Top Terms,2 Pack,SB,headline,30,active
+C0089,SB | 2 Pack | Competitor,2 Pack,SB,headline,36,active
+C0090,SB | 2 Pack | Value Props,2 Pack,SB,headline,32,active
+C0091,SB | 2 Pack | Bundle Deal,2 Pack,SB,headline,25,active
+C0092,SBV | 2 Pack | Top Terms,2 Pack,SBV,video,33,active
+C0093,SBV | 2 Pack | Category,2 Pack,SBV,video,37,active
+C0094,SBV | 2 Pack | Lifestyle,2 Pack,SBV,video,50,active
+C0095,SBV | 2 Pack | Demo,2 Pack,SBV,video,25,active
+C0096,SBV | 2 Pack | Posture Fix,2 Pack,SBV,video,24,active
+C0097,SD | 2 Pack | Retargeting,2 Pack,SD,display,16,active
+C0098,SD | 2 Pack | Category Targeting,2 Pack,SD,display,19,active
+C0099,SD | 2 Pack | Competitor ASIN,2 Pack,SD,display,26,active
+C0100,SP | Elbow Brace | Auto | Discovery,Elbow Brace,SP,auto,43,active
+C0101,SP | Elbow Brace | Auto | Close Match,Elbow Brace,SP,auto,41,active
+C0102,SP | Elbow Brace | Auto | Loose Match,Elbow Brace,SP,auto,71,active
+C0103,SP | Elbow Brace | Auto | Research 1,Elbow Brace,SP,auto,49,active
+C0104,SP | Elbow Brace | Auto | Research 2,Elbow Brace,SP,auto,79,active
+C0105,SP | Elbow Brace | Exact | Main Keywords,Elbow Brace,SP,exact,82,active
+C0106,SP | Elbow Brace | Exact | Long Tail,Elbow Brace,SP,exact,47,active
+C0107,SP | Elbow Brace | Exact | High Volume,Elbow Brace,SP,exact,86,active
+C0108,SP | Elbow Brace | Exact | Converters,Elbow Brace,SP,exact,109,active
+C0109,SP | Elbow Brace | Exact | Brand Terms,Elbow Brace,SP,exact,52,active
+C0110,SP | Elbow Brace | Exact | Sports,Elbow Brace,SP,exact,88,active
+C0111,SP | Elbow Brace | Exact | Medical,Elbow Brace,SP,exact,64,active
+C0112,SP | Elbow Brace | Exact | Top Performers,Elbow Brace,SP,exact,119,active
+C0113,SP | Elbow Brace | Broad | Expansion,Elbow Brace,SP,broad,32,active
+C0114,SP | Elbow Brace | Broad | Discovery,Elbow Brace,SP,broad,66,active
+C0115,SP | Elbow Brace | Broad | Category,Elbow Brace,SP,broad,45,active
+C0116,SP | Elbow Brace | Broad | Sports,Elbow Brace,SP,broad,60,active
+C0117,SP | Elbow Brace | Broad | Generic,Elbow Brace,SP,broad,41,active
+C0118,SP | Elbow Brace | Phrase | Core Terms,Elbow Brace,SP,phrase,31,active
+C0119,SP | Elbow Brace | Phrase | Variations,Elbow Brace,SP,phrase,56,active
+C0120,SP | Elbow Brace | Phrase | Sports,Elbow Brace,SP,phrase,37,active
+C0121,SB | Elbow Brace | Brand Defense,Elbow Brace,SB,headline,42,active
+C0122,SB | Elbow Brace | Category,Elbow Brace,SB,headline,35,active
+C0123,SB | Elbow Brace | Top Terms,Elbow Brace,SB,headline,20,active
+C0124,SB | Elbow Brace | Competitor,Elbow Brace,SB,headline,21,active
+C0125,SB | Elbow Brace | Sports,Elbow Brace,SB,headline,41,active
+C0126,SBV | Elbow Brace | Top Terms,Elbow Brace,SBV,video,35,active
+C0127,SBV | Elbow Brace | Category,Elbow Brace,SBV,video,44,active
+C0128,SBV | Elbow Brace | Sports,Elbow Brace,SBV,video,53,active
+C0129,SBV | Elbow Brace | Demo,Elbow Brace,SBV,video,24,active
+C0130,SD | Elbow Brace | Retargeting,Elbow Brace,SD,display,21,active
+C0131,SD | Elbow Brace | Category Targeting,Elbow Brace,SD,display,19,active
+C0132,SP | Wrist Brace | Auto | Discovery,Wrist Brace,SP,auto,50,active
+C0133,SP | Wrist Brace | Auto | Close Match,Wrist Brace,SP,auto,39,active
+C0134,SP | Wrist Brace | Auto | Loose Match,Wrist Brace,SP,auto,52,active
+C0135,SP | Wrist Brace | Auto | Research 1,Wrist Brace,SP,auto,68,active
+C0136,SP | Wrist Brace | Auto | Research 2,Wrist Brace,SP,auto,34,active
+C0137,SP | Wrist Brace | Exact | Main Keywords,Wrist Brace,SP,exact,104,active
+C0138,SP | Wrist Brace | Exact | Long Tail,Wrist Brace,SP,exact,107,active
+C0139,SP | Wrist Brace | Exact | Converters,Wrist Brace,SP,exact,68,active
+C0140,SP | Wrist Brace | Exact | Brand Terms,Wrist Brace,SP,exact,71,active
+C0141,SP | Wrist Brace | Exact | Office,Wrist Brace,SP,exact,70,active
+C0142,SP | Wrist Brace | Exact | Medical,Wrist Brace,SP,exact,47,active
+C0143,SP | Wrist Brace | Exact | Top Performers,Wrist Brace,SP,exact,41,active
+C0144,SP | Wrist Brace | Broad | Expansion,Wrist Brace,SP,broad,54,active
+C0145,SP | Wrist Brace | Broad | Discovery,Wrist Brace,SP,broad,37,active
+C0146,SP | Wrist Brace | Broad | Category,Wrist Brace,SP,broad,53,active
+C0147,SP | Wrist Brace | Broad | Carpal Tunnel,Wrist Brace,SP,broad,43,active
+C0148,SP | Wrist Brace | Broad | Generic,Wrist Brace,SP,broad,64,active
+C0149,SP | Wrist Brace | Phrase | Core Terms,Wrist Brace,SP,phrase,60,active
+C0150,SP | Wrist Brace | Phrase | Variations,Wrist Brace,SP,phrase,61,active
+C0151,SP | Wrist Brace | Phrase | Medical,Wrist Brace,SP,phrase,34,active
+C0152,SB | Wrist Brace | Brand Defense,Wrist Brace,SB,headline,35,active
+C0153,SB | Wrist Brace | Category,Wrist Brace,SB,headline,50,active
+C0154,SB | Wrist Brace | Top Terms,Wrist Brace,SB,headline,52,active
+C0155,SB | Wrist Brace | Competitor,Wrist Brace,SB,headline,32,active
+C0156,SBV | Wrist Brace | Top Terms,Wrist Brace,SBV,video,39,active
+C0157,SBV | Wrist Brace | Category,Wrist Brace,SBV,video,50,active
+C0158,SBV | Wrist Brace | Office,Wrist Brace,SBV,video,44,active
+C0159,SD | Wrist Brace | Retargeting,Wrist Brace,SD,display,21,active
+C0160,SD | Wrist Brace | Category Targeting,Wrist Brace,SD,display,35,active
+C0161,SP | Eye Mask | Auto | Discovery,Eye Mask,SP,auto,33,active
+C0162,SP | Eye Mask | Auto | Close Match,Eye Mask,SP,auto,71,active
+C0163,SP | Eye Mask | Auto | Loose Match,Eye Mask,SP,auto,36,active
+C0164,SP | Eye Mask | Auto | Research 1,Eye Mask,SP,auto,51,active
+C0165,SP | Eye Mask | Auto | Research 2,Eye Mask,SP,auto,62,active
+C0166,SP | Eye Mask | Exact | Main Keywords,Eye Mask,SP,exact,63,active
+C0167,SP | Eye Mask | Exact | Long Tail,Eye Mask,SP,exact,55,active
+C0168,SP | Eye Mask | Exact | Converters,Eye Mask,SP,exact,54,active
+C0169,SP | Eye Mask | Exact | Brand Terms,Eye Mask,SP,exact,91,active
+C0170,SP | Eye Mask | Exact | Travel,Eye Mask,SP,exact,46,active
+C0171,SP | Eye Mask | Exact | Sleep,Eye Mask,SP,exact,58,active
+C0172,SP | Eye Mask | Exact | Top Performers,Eye Mask,SP,exact,42,active
+C0173,SP | Eye Mask | Broad | Expansion,Eye Mask,SP,broad,68,active
+C0174,SP | Eye Mask | Broad | Discovery,Eye Mask,SP,broad,57,active
+C0175,SP | Eye Mask | Broad | Category,Eye Mask,SP,broad,59,active
+C0176,SP | Eye Mask | Broad | Sleep,Eye Mask,SP,broad,28,active
+C0177,SP | Eye Mask | Broad | Generic,Eye Mask,SP,broad,59,active
+C0178,SP | Eye Mask | Phrase | Core Terms,Eye Mask,SP,phrase,54,active
+C0179,SP | Eye Mask | Phrase | Variations,Eye Mask,SP,phrase,43,active
+C0180,SP | Eye Mask | Phrase | Travel,Eye Mask,SP,phrase,57,active
+C0181,SB | Eye Mask | Brand Defense,Eye Mask,SB,headline,49,active
+C0182,SB | Eye Mask | Category,Eye Mask,SB,headline,23,active
+C0183,SB | Eye Mask | Top Terms,Eye Mask,SB,headline,39,active
+C0184,SB | Eye Mask | Competitor,Eye Mask,SB,headline,41,active
+C0185,SBV | Eye Mask | Top Terms,Eye Mask,SBV,video,39,active
+C0186,SBV | Eye Mask | Category,Eye Mask,SBV,video,28,active
+C0187,SBV | Eye Mask | Sleep,Eye Mask,SBV,video,20,active
+C0188,SD | Eye Mask | Retargeting,Eye Mask,SD,display,27,active
+C0189,SD | Eye Mask | Category Targeting,Eye Mask,SD,display,33,active
+C0190,SP | OKB | Variant 1,OKB,SP,auto,21,active
+C0191,SB | OKB | Variant 2,OKB,SB,headline,52,active
+C0192,SP | OKB | Variant 3,OKB,SP,exact,83,active
+C0193,SB | OKB | Variant 4,OKB,SB,headline,40,paused
+C0194,SP | OKB | Variant 5,OKB,SP,exact,31,paused
+C0195,SP | OKB | Variant 6,OKB,SP,phrase,41,active
+C0196,SP | OKB | Variant 7,OKB,SP,broad,22,active
+C0197,SP | OKB | Variant 8,OKB,SP,phrase,73,active
+C0198,SBV | OKB | Variant 9,OKB,SBV,video,47,active
+C0199,SP | OKB | Variant 10,OKB,SP,auto,67,active
+C0200,SB | OKB | Variant 11,OKB,SB,headline,40,active
+C0201,SP | OKB | Variant 12,OKB,SP,auto,74,active
+C0202,SP | OKB | Variant 13,OKB,SP,auto,78,active
+C0203,SP | OKB | Variant 14,OKB,SP,auto,65,active
+C0204,SP | OKB | Variant 15,OKB,SP,broad,74,active
+C0205,SBV | OKB | Variant 16,OKB,SBV,video,86,active
+C0206,SP | OKB | Variant 17,OKB,SP,exact,60,paused
+C0207,SP | OKB | Variant 18,OKB,SP,auto,43,active
+C0208,SBV | OKB | Variant 19,OKB,SBV,video,73,active
+C0209,SP | OKB | Variant 20,OKB,SP,auto,32,active
+C0210,SP | OKB | Variant 21,OKB,SP,phrase,87,active
+C0211,SB | OKB | Variant 22,OKB,SB,headline,52,active
+C0212,SP | OKB | Variant 23,OKB,SP,broad,58,active
+C0213,SB | OKB | Variant 24,OKB,SB,headline,84,active
+C0214,SBV | OKB | Variant 25,OKB,SBV,video,42,active
+C0215,SP | OKB | Variant 26,OKB,SP,phrase,78,active
+C0216,SP | OKB | Variant 27,OKB,SP,broad,87,active
+C0217,SP | OKB | Variant 28,OKB,SP,auto,56,active
+C0218,SP | OKB | Variant 29,OKB,SP,phrase,66,active
+C0219,SP | OKB | Variant 30,OKB,SP,phrase,70,active
+C0220,SP | OKB | Variant 31,OKB,SP,exact,83,active
+C0221,SBV | OKB | Variant 32,OKB,SBV,video,81,active
+C0222,SP | OKB | Variant 33,OKB,SP,auto,52,active
+C0223,SP | OKB | Variant 34,OKB,SP,broad,40,active
+C0224,SP | OKB | Variant 35,OKB,SP,auto,31,active
+C0225,SP | OKB | Variant 36,OKB,SP,broad,31,active
+C0226,SP | OKB | Variant 37,OKB,SP,phrase,39,active
+C0227,SBV | OKB | Variant 38,OKB,SBV,video,45,active
+C0228,SP | OKB | Variant 39,OKB,SP,broad,82,active
+C0229,SP | OKB | Variant 40,OKB,SP,exact,22,active
+C0230,SB | OKB | Variant 41,OKB,SB,headline,80,active
+C0231,SP | OKB | Variant 42,OKB,SP,exact,31,active
+C0232,SBV | OKB | Variant 43,OKB,SBV,video,87,active
+C0233,SBV | OKB | Variant 44,OKB,SBV,video,86,active
+C0234,SP | OKB | Variant 45,OKB,SP,exact,40,active
+C0235,SP | OKB | Variant 46,OKB,SP,phrase,20,active
+C0236,SP | OKB | Variant 47,OKB,SP,exact,66,active
+C0237,SP | OKB | Variant 48,OKB,SP,phrase,35,active
+C0238,SBV | OKB | Variant 49,OKB,SBV,video,42,active
+C0239,SBV | OKB | Variant 50,OKB,SBV,video,66,active
+C0240,SP | OKB | Variant 51,OKB,SP,exact,78,active
+C0241,SB | OKB | Variant 52,OKB,SB,headline,38,active
+C0242,SBV | OKB | Variant 53,OKB,SBV,video,41,active
+C0243,SP | OKB | Variant 54,OKB,SP,phrase,84,active
+C0244,SP | OKB | Variant 55,OKB,SP,phrase,53,active
+C0245,SBV | OKB | Variant 56,OKB,SBV,video,55,active
+C0246,SP | OKB | Variant 57,OKB,SP,auto,50,active
+C0247,SP | OKB | Variant 58,OKB,SP,auto,89,active
+C0248,SP | OKB | Variant 59,OKB,SP,exact,46,active
+C0249,SP | OKB | Variant 60,OKB,SP,phrase,76,active
+C0250,SBV | OKB | Variant 61,OKB,SBV,video,79,active
+C0251,SBV | OKB | Variant 62,OKB,SBV,video,20,active
+C0252,SP | OKB | Variant 63,OKB,SP,phrase,78,active
+C0253,SB | OKB | Variant 64,OKB,SB,headline,48,active
+C0254,SP | OKB | Variant 65,OKB,SP,auto,69,active
+C0255,SP | OKB | Variant 66,OKB,SP,exact,64,active
+C0256,SBV | OKB | Variant 67,OKB,SBV,video,45,active
+C0257,SB | OKB | Variant 68,OKB,SB,headline,36,active
+C0258,SP | OKB | Variant 69,OKB,SP,exact,74,active
+C0259,SBV | OKB | Variant 70,OKB,SBV,video,27,active
+C0260,SBV | OKB | Variant 71,OKB,SBV,video,78,active
+C0261,SP | OKB | Variant 72,OKB,SP,exact,47,active
+C0262,SP | OKB | Variant 73,OKB,SP,phrase,24,paused
+C0263,SBV | OKB | Variant 74,OKB,SBV,video,44,active
+C0264,SP | OKB | Variant 75,OKB,SP,exact,28,active
+C0265,SP | OKB | Variant 76,OKB,SP,broad,37,active
+C0266,SP | OKB | Variant 77,OKB,SP,phrase,48,active
+C0267,SP | OKB | Variant 78,OKB,SP,broad,26,active
+C0268,SP | OKB | Variant 79,OKB,SP,auto,57,active
+C0269,SB | OKB | Variant 80,OKB,SB,headline,83,active
+C0270,SP | OKB | Variant 81,OKB,SP,broad,40,active
+C0271,SP | OKB | Variant 82,OKB,SP,exact,61,active
+C0272,SP | OKB | Variant 83,OKB,SP,exact,49,active
+C0273,SP | OKB | Variant 84,OKB,SP,exact,46,active
+C0274,SP | OKB | Variant 85,OKB,SP,phrase,23,active
+C0275,SP | OKB | Variant 86,OKB,SP,exact,57,active
+C0276,SBV | OKB | Variant 87,OKB,SBV,video,54,active
+C0277,SP | OKB | Variant 88,OKB,SP,exact,21,active
+C0278,SB | OKB | Variant 89,OKB,SB,headline,45,active
+C0279,SP | OKB | Variant 90,OKB,SP,exact,87,active
+C0280,SP | OKB | Variant 91,OKB,SP,broad,47,active
+C0281,SP | OKB | Variant 92,OKB,SP,phrase,83,active
+C0282,SB | OKB | Variant 93,OKB,SB,headline,53,active
+C0283,SP | OKB | Variant 94,OKB,SP,broad,40,active
+C0284,SP | OKB | Variant 95,OKB,SP,auto,85,active
+C0285,SP | OKB | Variant 96,OKB,SP,broad,20,active
+C0286,SP | 2 Pack | Variant 97,2 Pack,SP,broad,24,active
+C0287,SB | 2 Pack | Variant 98,2 Pack,SB,headline,36,active
+C0288,SP | 2 Pack | Variant 99,2 Pack,SP,broad,32,active
+C0289,SP | 2 Pack | Variant 100,2 Pack,SP,exact,36,active
+C0290,SP | 2 Pack | Variant 101,2 Pack,SP,auto,76,active
+C0291,SBV | 2 Pack | Variant 102,2 Pack,SBV,video,30,active
+C0292,SP | 2 Pack | Variant 103,2 Pack,SP,broad,35,active
+C0293,SP | 2 Pack | Variant 104,2 Pack,SP,broad,58,paused
+C0294,SP | 2 Pack | Variant 105,2 Pack,SP,exact,83,active
+C0295,SBV | 2 Pack | Variant 106,2 Pack,SBV,video,22,active
+C0296,SBV | 2 Pack | Variant 107,2 Pack,SBV,video,28,active
+C0297,SB | 2 Pack | Variant 108,2 Pack,SB,headline,24,active
+C0298,SP | 2 Pack | Variant 109,2 Pack,SP,auto,20,active
+C0299,SP | 2 Pack | Variant 110,2 Pack,SP,phrase,62,active
+C0300,SP | 2 Pack | Variant 111,2 Pack,SP,phrase,49,active
+C0301,SP | 2 Pack | Variant 112,2 Pack,SP,auto,36,active
+C0302,SP | 2 Pack | Variant 113,2 Pack,SP,auto,51,active
+C0303,SBV | 2 Pack | Variant 114,2 Pack,SBV,video,77,active
+C0304,SP | 2 Pack | Variant 115,2 Pack,SP,auto,49,active
+C0305,SBV | 2 Pack | Variant 116,2 Pack,SBV,video,22,active
+C0306,SP | 2 Pack | Variant 117,2 Pack,SP,broad,39,active
+C0307,SBV | 2 Pack | Variant 118,2 Pack,SBV,video,47,active
+C0308,SP | 2 Pack | Variant 119,2 Pack,SP,exact,41,active
+C0309,SP | 2 Pack | Variant 120,2 Pack,SP,phrase,78,active
+C0310,SP | 2 Pack | Variant 121,2 Pack,SP,phrase,34,active
+C0311,SP | 2 Pack | Variant 122,2 Pack,SP,exact,63,active
+C0312,SP | 2 Pack | Variant 123,2 Pack,SP,phrase,46,active
+C0313,SBV | 2 Pack | Variant 124,2 Pack,SBV,video,76,active
+C0314,SB | 2 Pack | Variant 125,2 Pack,SB,headline,82,active
+C0315,SBV | 2 Pack | Variant 126,2 Pack,SBV,video,42,active
+C0316,SP | 2 Pack | Variant 127,2 Pack,SP,auto,69,active
+C0317,SB | 2 Pack | Variant 128,2 Pack,SB,headline,77,active
+C0318,SP | 2 Pack | Variant 129,2 Pack,SP,exact,21,active
+C0319,SP | 2 Pack | Variant 130,2 Pack,SP,broad,67,active
+C0320,SBV | 2 Pack | Variant 131,2 Pack,SBV,video,26,active
+C0321,SP | 2 Pack | Variant 132,2 Pack,SP,phrase,61,active
+C0322,SB | 2 Pack | Variant 133,2 Pack,SB,headline,44,active
+C0323,SP | 2 Pack | Variant 134,2 Pack,SP,broad,46,active
+C0324,SBV | 2 Pack | Variant 135,2 Pack,SBV,video,79,active
+C0325,SP | 2 Pack | Variant 136,2 Pack,SP,phrase,27,active
+C0326,SP | 2 Pack | Variant 137,2 Pack,SP,phrase,76,active
+C0327,SP | 2 Pack | Variant 138,2 Pack,SP,broad,87,active
+C0328,SB | 2 Pack | Variant 139,2 Pack,SB,headline,46,active
+C0329,SP | 2 Pack | Variant 140,2 Pack,SP,exact,27,active
+C0330,SP | 2 Pack | Variant 141,2 Pack,SP,phrase,31,active
+C0331,SP | 2 Pack | Variant 142,2 Pack,SP,exact,78,active
+C0332,SP | 2 Pack | Variant 143,2 Pack,SP,auto,63,active
+C0333,SBV | 2 Pack | Variant 144,2 Pack,SBV,video,83,active
+C0334,SP | 2 Pack | Variant 145,2 Pack,SP,phrase,30,active
+C0335,SBV | 2 Pack | Variant 146,2 Pack,SBV,video,40,active
+C0336,SP | 2 Pack | Variant 147,2 Pack,SP,auto,84,active
+C0337,SB | 2 Pack | Variant 148,2 Pack,SB,headline,55,active
+C0338,SP | 2 Pack | Variant 149,2 Pack,SP,exact,65,active
+C0339,SP | 2 Pack | Variant 150,2 Pack,SP,broad,89,active
+C0340,SP | 2 Pack | Variant 151,2 Pack,SP,exact,58,active
+C0341,SB | 2 Pack | Variant 152,2 Pack,SB,headline,21,active
+C0342,SBV | 2 Pack | Variant 153,2 Pack,SBV,video,43,active
+C0343,SP | 2 Pack | Variant 154,2 Pack,SP,auto,41,active
+C0344,SBV | 2 Pack | Variant 155,2 Pack,SBV,video,83,active
+C0345,SP | 2 Pack | Variant 156,2 Pack,SP,auto,28,active
+C0346,SB | 2 Pack | Variant 157,2 Pack,SB,headline,67,active
+C0347,SB | 2 Pack | Variant 158,2 Pack,SB,headline,84,active
+C0348,SP | 2 Pack | Variant 159,2 Pack,SP,phrase,67,active
+C0349,SP | 2 Pack | Variant 160,2 Pack,SP,broad,57,active
+C0350,SP | 2 Pack | Variant 161,2 Pack,SP,phrase,41,active
+C0351,SP | 2 Pack | Variant 162,2 Pack,SP,broad,23,active
+C0352,SP | 2 Pack | Variant 163,2 Pack,SP,broad,36,active
+C0353,SP | 2 Pack | Variant 164,2 Pack,SP,auto,67,active
+C0354,SB | 2 Pack | Variant 165,2 Pack,SB,headline,22,active
+C0355,SB | 2 Pack | Variant 166,2 Pack,SB,headline,73,active
+C0356,SP | 2 Pack | Variant 167,2 Pack,SP,auto,46,active
+C0357,SP | 2 Pack | Variant 168,2 Pack,SP,exact,84,active
+C0358,SP | Elbow Brace | Variant 169,Elbow Brace,SP,exact,68,active
+C0359,SP | Elbow Brace | Variant 170,Elbow Brace,SP,phrase,42,active
+C0360,SP | Elbow Brace | Variant 171,Elbow Brace,SP,auto,63,active
+C0361,SBV | Elbow Brace | Variant 172,Elbow Brace,SBV,video,86,active
+C0362,SP | Elbow Brace | Variant 173,Elbow Brace,SP,broad,89,active
+C0363,SP | Elbow Brace | Variant 174,Elbow Brace,SP,auto,47,paused
+C0364,SBV | Elbow Brace | Variant 175,Elbow Brace,SBV,video,32,active
+C0365,SP | Elbow Brace | Variant 176,Elbow Brace,SP,broad,37,active
+C0366,SB | Elbow Brace | Variant 177,Elbow Brace,SB,headline,42,active
+C0367,SP | Elbow Brace | Variant 178,Elbow Brace,SP,phrase,52,active
+C0368,SP | Elbow Brace | Variant 179,Elbow Brace,SP,exact,30,active
+C0369,SP | Elbow Brace | Variant 180,Elbow Brace,SP,phrase,51,active
+C0370,SB | Elbow Brace | Variant 181,Elbow Brace,SB,headline,88,paused
+C0371,SP | Elbow Brace | Variant 182,Elbow Brace,SP,broad,52,active
+C0372,SB | Elbow Brace | Variant 183,Elbow Brace,SB,headline,71,active
+C0373,SBV | Elbow Brace | Variant 184,Elbow Brace,SBV,video,45,active
+C0374,SB | Elbow Brace | Variant 185,Elbow Brace,SB,headline,32,active
+C0375,SB | Elbow Brace | Variant 186,Elbow Brace,SB,headline,42,active
+C0376,SB | Elbow Brace | Variant 187,Elbow Brace,SB,headline,47,active
+C0377,SBV | Elbow Brace | Variant 188,Elbow Brace,SBV,video,23,active
+C0378,SP | Elbow Brace | Variant 189,Elbow Brace,SP,exact,68,active
+C0379,SP | Elbow Brace | Variant 190,Elbow Brace,SP,broad,22,active
+C0380,SBV | Elbow Brace | Variant 191,Elbow Brace,SBV,video,71,active
+C0381,SP | Elbow Brace | Variant 192,Elbow Brace,SP,phrase,28,active
+C0382,SP | Elbow Brace | Variant 193,Elbow Brace,SP,exact,38,active
+C0383,SB | Elbow Brace | Variant 194,Elbow Brace,SB,headline,30,active
+C0384,SB | Elbow Brace | Variant 195,Elbow Brace,SB,headline,64,active
+C0385,SP | Elbow Brace | Variant 196,Elbow Brace,SP,auto,76,active
+C0386,SP | Elbow Brace | Variant 197,Elbow Brace,SP,phrase,28,active
+C0387,SB | Elbow Brace | Variant 198,Elbow Brace,SB,headline,68,active
+C0388,SP | Elbow Brace | Variant 199,Elbow Brace,SP,phrase,85,active
+C0389,SBV | Elbow Brace | Variant 200,Elbow Brace,SBV,video,49,active
+C0390,SB | Elbow Brace | Variant 201,Elbow Brace,SB,headline,66,active
+C0391,SP | Elbow Brace | Variant 202,Elbow Brace,SP,broad,70,active
+C0392,SB | Elbow Brace | Variant 203,Elbow Brace,SB,headline,80,active
+C0393,SP | Elbow Brace | Variant 204,Elbow Brace,SP,phrase,41,active
+C0394,SBV | Elbow Brace | Variant 205,Elbow Brace,SBV,video,40,active
+C0395,SB | Elbow Brace | Variant 206,Elbow Brace,SB,headline,49,active
+C0396,SP | Elbow Brace | Variant 207,Elbow Brace,SP,auto,63,active
+C0397,SB | Elbow Brace | Variant 208,Elbow Brace,SB,headline,60,active
+C0398,SB | Elbow Brace | Variant 209,Elbow Brace,SB,headline,26,active
+C0399,SP | Elbow Brace | Variant 210,Elbow Brace,SP,phrase,37,active
+C0400,SB | Elbow Brace | Variant 211,Elbow Brace,SB,headline,66,active
+C0401,SP | Elbow Brace | Variant 212,Elbow Brace,SP,auto,46,active
+C0402,SP | Elbow Brace | Variant 213,Elbow Brace,SP,broad,38,active
+C0403,SBV | Elbow Brace | Variant 214,Elbow Brace,SBV,video,45,active
+C0404,SP | Elbow Brace | Variant 215,Elbow Brace,SP,exact,40,active
+C0405,SP | Elbow Brace | Variant 216,Elbow Brace,SP,exact,23,active
+C0406,SB | Elbow Brace | Variant 217,Elbow Brace,SB,headline,82,active
+C0407,SBV | Elbow Brace | Variant 218,Elbow Brace,SBV,video,20,active
+C0408,SBV | Elbow Brace | Variant 219,Elbow Brace,SBV,video,82,active
+C0409,SP | Elbow Brace | Variant 220,Elbow Brace,SP,phrase,22,active
+C0410,SP | Elbow Brace | Variant 221,Elbow Brace,SP,exact,58,active
+C0411,SB | Elbow Brace | Variant 222,Elbow Brace,SB,headline,24,active
+C0412,SB | Elbow Brace | Variant 223,Elbow Brace,SB,headline,53,active
+C0413,SP | Elbow Brace | Variant 224,Elbow Brace,SP,exact,20,active
+C0414,SBV | Wrist Brace | Variant 225,Wrist Brace,SBV,video,51,active
+C0415,SP | Wrist Brace | Variant 226,Wrist Brace,SP,phrase,31,active
+C0416,SP | Wrist Brace | Variant 227,Wrist Brace,SP,exact,88,active
+C0417,SB | Wrist Brace | Variant 228,Wrist Brace,SB,headline,52,paused
+C0418,SP | Wrist Brace | Variant 229,Wrist Brace,SP,auto,67,active
+C0419,SB | Wrist Brace | Variant 230,Wrist Brace,SB,headline,31,active
+C0420,SP | Wrist Brace | Variant 231,Wrist Brace,SP,auto,77,active
+C0421,SP | Wrist Brace | Variant 232,Wrist Brace,SP,auto,23,active
+C0422,SB | Wrist Brace | Variant 233,Wrist Brace,SB,headline,89,active
+C0423,SP | Wrist Brace | Variant 234,Wrist Brace,SP,exact,49,active
+C0424,SB | Wrist Brace | Variant 235,Wrist Brace,SB,headline,59,active
+C0425,SP | Wrist Brace | Variant 236,Wrist Brace,SP,phrase,60,active
+C0426,SP | Wrist Brace | Variant 237,Wrist Brace,SP,auto,64,active
+C0427,SBV | Wrist Brace | Variant 238,Wrist Brace,SBV,video,59,active
+C0428,SP | Wrist Brace | Variant 239,Wrist Brace,SP,phrase,34,active
+C0429,SB | Wrist Brace | Variant 240,Wrist Brace,SB,headline,70,active
+C0430,SBV | Wrist Brace | Variant 241,Wrist Brace,SBV,video,25,active
+C0431,SB | Wrist Brace | Variant 242,Wrist Brace,SB,headline,57,active
+C0432,SB | Wrist Brace | Variant 243,Wrist Brace,SB,headline,62,active
+C0433,SP | Wrist Brace | Variant 244,Wrist Brace,SP,auto,68,active
+C0434,SP | Wrist Brace | Variant 245,Wrist Brace,SP,broad,49,active
+C0435,SB | Wrist Brace | Variant 246,Wrist Brace,SB,headline,53,active
+C0436,SBV | Wrist Brace | Variant 247,Wrist Brace,SBV,video,67,active
+C0437,SP | Wrist Brace | Variant 248,Wrist Brace,SP,broad,57,active
+C0438,SP | Wrist Brace | Variant 249,Wrist Brace,SP,phrase,23,active
+C0439,SP | Wrist Brace | Variant 250,Wrist Brace,SP,exact,76,active
+C0440,SB | Wrist Brace | Variant 251,Wrist Brace,SB,headline,40,active
+C0441,SP | Wrist Brace | Variant 252,Wrist Brace,SP,broad,65,active
+C0442,SP | Wrist Brace | Variant 253,Wrist Brace,SP,broad,41,active
+C0443,SBV | Wrist Brace | Variant 254,Wrist Brace,SBV,video,38,active
+C0444,SB | Wrist Brace | Variant 255,Wrist Brace,SB,headline,69,active
+C0445,SP | Wrist Brace | Variant 256,Wrist Brace,SP,phrase,64,active
+C0446,SB | Wrist Brace | Variant 257,Wrist Brace,SB,headline,37,active
+C0447,SP | Wrist Brace | Variant 258,Wrist Brace,SP,exact,82,active
+C0448,SP | Wrist Brace | Variant 259,Wrist Brace,SP,broad,23,active
+C0449,SP | Wrist Brace | Variant 260,Wrist Brace,SP,exact,45,active
+C0450,SB | Wrist Brace | Variant 261,Wrist Brace,SB,headline,31,active
+C0451,SB | Wrist Brace | Variant 262,Wrist Brace,SB,headline,81,active
+C0452,SP | Wrist Brace | Variant 263,Wrist Brace,SP,phrase,34,active
+C0453,SB | Wrist Brace | Variant 264,Wrist Brace,SB,headline,47,active
+C0454,SP | Eye Mask | Variant 265,Eye Mask,SP,broad,20,active
+C0455,SB | Eye Mask | Variant 266,Eye Mask,SB,headline,69,active
+C0456,SBV | Eye Mask | Variant 267,Eye Mask,SBV,video,37,active
+C0457,SB | Eye Mask | Variant 268,Eye Mask,SB,headline,42,active
+C0458,SP | Eye Mask | Variant 269,Eye Mask,SP,phrase,79,active
+C0459,SP | Eye Mask | Variant 270,Eye Mask,SP,broad,67,active
+C0460,SP | Eye Mask | Variant 271,Eye Mask,SP,exact,47,active
+C0461,SP | Eye Mask | Variant 272,Eye Mask,SP,phrase,64,active
+C0462,SB | Eye Mask | Variant 273,Eye Mask,SB,headline,81,active
+C0463,SP | Eye Mask | Variant 274,Eye Mask,SP,auto,66,active
+C0464,SP | Eye Mask | Variant 275,Eye Mask,SP,auto,32,active
+C0465,SP | Eye Mask | Variant 276,Eye Mask,SP,auto,44,active
+C0466,SBV | Eye Mask | Variant 277,Eye Mask,SBV,video,56,active
+C0467,SP | Eye Mask | Variant 278,Eye Mask,SP,phrase,88,active
+C0468,SP | Eye Mask | Variant 279,Eye Mask,SP,broad,32,active
+C0469,SB | Eye Mask | Variant 280,Eye Mask,SB,headline,56,active
+C0470,SP | Eye Mask | Variant 281,Eye Mask,SP,broad,48,active
+C0471,SP | Eye Mask | Variant 282,Eye Mask,SP,phrase,74,active
+C0472,SBV | Eye Mask | Variant 283,Eye Mask,SBV,video,27,active
+C0473,SBV | Eye Mask | Variant 284,Eye Mask,SBV,video,76,active
+C0474,SP | Eye Mask | Variant 285,Eye Mask,SP,auto,26,active
+C0475,SP | Eye Mask | Variant 286,Eye Mask,SP,exact,64,active
+C0476,SB | Eye Mask | Variant 287,Eye Mask,SB,headline,79,active
+C0477,SP | Eye Mask | Variant 288,Eye Mask,SP,auto,28,active
+C0478,SP | Eye Mask | Variant 289,Eye Mask,SP,broad,58,active
+C0479,SP | Eye Mask | Variant 290,Eye Mask,SP,auto,29,active
+C0480,SP | Eye Mask | Variant 291,Eye Mask,SP,broad,28,active
+C0481,SP | Eye Mask | Variant 292,Eye Mask,SP,auto,77,active
+C0482,SP | Eye Mask | Variant 293,Eye Mask,SP,exact,81,active
+C0483,SBV | Eye Mask | Variant 294,Eye Mask,SBV,video,28,active
+C0484,SP | Eye Mask | Variant 295,Eye Mask,SP,auto,43,active
+C0485,SBV | Eye Mask | Variant 296,Eye Mask,SBV,video,22,active
+C0486,SP | Eye Mask | Variant 297,Eye Mask,SP,broad,43,active
+C0487,SBV | Eye Mask | Variant 298,Eye Mask,SBV,video,45,active
+C0488,SBV | Eye Mask | Variant 299,Eye Mask,SBV,video,66,active
+C0489,SP | Eye Mask | Variant 300,Eye Mask,SP,exact,28,active
+C0490,SB | Eye Mask | Variant 301,Eye Mask,SB,headline,31,active
+C0491,SP | Eye Mask | Variant 302,Eye Mask,SP,phrase,21,active
+C0492,SB | Eye Mask | Variant 303,Eye Mask,SB,headline,58,active
+C0493,SP | Eye Mask | Variant 304,Eye Mask,SP,phrase,55,active

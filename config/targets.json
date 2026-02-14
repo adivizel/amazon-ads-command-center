@@ -1,0 +1,41 @@
+{
+  "product_families": {
+    "OKB (Knee Brace)": {
+      "target_cpa": 10.0,
+      "target_acos": 25.0,
+      "priority": "high"
+    },
+    "2 Pack": {
+      "target_cpa": 10.0,
+      "target_acos": 25.0,
+      "priority": "high"
+    },
+    "Elbow Brace": {
+      "target_cpa": 10.0,
+      "target_acos": 25.0,
+      "priority": "medium"
+    },
+    "Wrist Brace": {
+      "target_cpa": 7.0,
+      "target_acos": 20.0,
+      "priority": "medium"
+    },
+    "Eye Mask": {
+      "target_cpa": 10.0,
+      "target_acos": 25.0,
+      "priority": "medium"
+    }
+  },
+  "defaults": {
+    "bid_decrease_step": 0.02,
+    "bid_decrease_max": 0.05,
+    "bid_increase_step": 0.02,
+    "bid_increase_max": 0.05,
+    "budget_decrease_amount": 30,
+    "budget_decrease_percent": 15,
+    "budget_increase_min": 30,
+    "budget_increase_max": 50,
+    "negative_min_clicks": 4,
+    "negative_min_spend": 7.0
+  }
+}
