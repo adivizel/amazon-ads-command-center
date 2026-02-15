@@ -5,3 +5,20 @@
 - Build passes, typecheck passes, 7 tests pass
 - **Learnings:** Consistent pattern — source-based tests work well for verifying component content
 ---
+
+## 2026-02-15 13:42 - US-006: Before/After section
+- Implemented Before/After section with side-by-side before/after cards and 3 testimonials
+- Before card: 4 pain points with icons, red accent border
+- After card: 4 benefits with icons, gold accent border
+- 3 verified customer testimonial cards with star ratings
+- Responsive: stacks on mobile, 2-col before/after + 3-col testimonials on desktop
+- Files changed: src/components/BeforeAfter.tsx, src/components/BeforeAfter.test.ts
+- Build passes, typecheck passes, 7 tests pass
+---
+
+## 2026-02-15 13:52 - US-007: Bundle pricing section with 3 tiers
+- Created PricingSection.tsx with 3 tier cards, badges, Amazon CTA links
+- Updated page.tsx to import PricingSection instead of BundlePricing placeholder
+- Files changed: src/components/PricingSection.tsx, PricingSection.test.ts, src/app/page.tsx
+- Build passes, typecheck passes, 10 tests pass
+---
