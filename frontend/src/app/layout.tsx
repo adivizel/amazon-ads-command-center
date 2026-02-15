@@ -4,6 +4,7 @@ import "./globals.css";
 import { Sidebar } from "@/components/sidebar";
 import { TopBar } from "@/components/top-bar";
 import { FiltersProvider } from "@/lib/context";
+import { ToastProvider } from "@/components/toast";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
@@ -17,13 +18,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className="dark">
       <body className={`${inter.variable} font-sans antialiased bg-[#08080d] text-white`}>
         <FiltersProvider>
-          <div className="flex min-h-screen">
-            <Sidebar />
-            <main className="flex-1 ml-0 md:ml-16 lg:ml-[260px] p-6 pt-16 md:pt-6 transition-[margin] duration-300">
-              <TopBar />
-              {children}
-            </main>
-          </div>
+          <ToastProvider>
+            <div className="flex min-h-screen">
+              <Sidebar />
+              <main className="flex-1 ml-0 md:ml-16 lg:ml-[260px] p-6 pt-16 md:pt-6 transition-[margin] duration-300">
+                <TopBar />
+                {children}
+              </main>
+            </div>
+          </ToastProvider>
         </FiltersProvider>
       </body>
     </html>
