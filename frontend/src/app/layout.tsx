@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <ToastProvider>
             <div className="flex min-h-screen">
               <Sidebar />
-              <main className="flex-1 ml-0 md:ml-16 lg:ml-[260px] p-6 pt-16 md:pt-6 transition-[margin] duration-300">
+              <main className="flex-1 min-w-0 ml-0 md:ml-16 lg:ml-[260px] p-4 sm:p-6 pt-16 md:pt-6 transition-[margin] duration-300 overflow-x-hidden">
                 <TopBar />
                 {children}
               </main>

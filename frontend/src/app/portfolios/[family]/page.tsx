@@ -83,7 +83,7 @@ export default function PortfolioFamilyPage() {
     return (
       <div className="space-y-6">
         <PageHeader title={familyName} subtitle={`Portfolio performance for ${familyName}`} breadcrumbs={breadcrumbs} />
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
           <LoadingSkeleton variant="card" count={6} className="contents" />
         </div>
         <LoadingSkeleton variant="table-row" count={8} />
@@ -96,7 +96,7 @@ export default function PortfolioFamilyPage() {
       <PageHeader title={familyName} subtitle={`Portfolio performance for ${familyName}`} breadcrumbs={breadcrumbs} />
 
       {data && (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
           <KpiCard label="Spend" value={fmtCurrency(data.totals.spend)} invertChange />
           <KpiCard label="Sales" value={fmtCurrency(data.totals.sales)} />
           <KpiCard label="Orders" value={fmtNumber(data.totals.orders)} />

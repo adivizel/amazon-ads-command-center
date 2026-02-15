@@ -60,3 +60,42 @@
 - Tests: frontend/src/__tests__/targeting-page.test.ts, search-terms-page.test.ts (16 pass)
 - **Learnings:** Pattern consistent with US-010/US-011 — PageHeader + glassmorphism wrapper + LoadingSkeleton + ErrorState
 ---
+
+## 2026-02-15 21:50 - US-013: Apply PageHeader and styling to Recommendations page with toast actions
+- Added PageHeader with breadcrumb (Home > Recommendations) and subtitle
+- Replaced "Apply (Coming Soon)" button with Approve/Reject buttons
+- Approve triggers success toast, Reject triggers warning toast
+- Applied glassmorphism styling: bg-[rgba(255,255,255,0.04)], border-white/5, rounded-2xl
+- Added hover effects: scale-[1.02], border-white/10, emerald shadow glow
+- Replaced basic loading skeleton with LoadingSkeleton component
+- Files: frontend/src/app/recommendations/page.tsx, frontend/src/__tests__/recommendations.test.ts
+- **Learnings:** Toast hook returns `{ toast, toasts, removeToast }` — use `toastCtx.toast(msg, variant)` pattern
+---
+
+## 2026-02-15 22:00 - US-014: Apply PageHeader and styling to Negatives, Harvest, and Decision Log pages
+- Created negatives/page.tsx with PageHeader, breadcrumbs (Home > Negatives), glassmorphism table, loading/error states
+- Created harvest/page.tsx with PageHeader, breadcrumbs (Home > Harvest), glassmorphism table with status badges, loading/error states
+- Created decision-log/page.tsx with PageHeader, breadcrumbs (Home > Decision Log), glassmorphism table with action styles, loading/error states
+- All three pages: alternating row opacity, hover states, responsive overflow-x-auto tables
+- Files: frontend/src/app/negatives/page.tsx, harvest/page.tsx, decision-log/page.tsx
+- Tests: frontend/src/__tests__/us014-pages.test.ts (18 pass)
+- **Learnings:** These pages follow same pattern as targeting/recommendations - PageHeader + loading/error/data states
+---
+
+## 2026-02-15 22:08 - US-015: Apply PageHeader and styling to Settings and Analytics pages
+- Updated settings/page.tsx: added PageHeader with breadcrumbs, glassmorphism cards
+- Created analytics/page.tsx: PageHeader, breadcrumbs, loading skeletons, glassmorphism cards
+- Both pages use consistent styling: bg-[rgba(255,255,255,0.04)], border-white/5, rounded-2xl, hover effects
+- Files: frontend/src/app/settings/page.tsx, frontend/src/app/analytics/page.tsx, frontend/src/__tests__/settings-analytics-pages.test.ts
+- Tests: 9 pass (4 settings, 5 analytics)
+---
+
+## 2026-02-15 22:20 - US-016: Add button hover/active states and micro-interaction polish
+- Updated button.tsx: added hover:scale-[1.02], hover:brightness-110, active:scale-[0.97], transition-all duration-150
+- Updated badge.tsx: added transition-all duration-150, hover:brightness-110
+- Created fade-in.tsx: FadeIn component with opacity transition, duration/delay props
+- Added fade-in keyframe + .animate-fade-in class to globals.css
+- Files: frontend/src/components/ui/button.tsx, badge.tsx, frontend/src/components/fade-in.tsx, globals.css
+- Tests: frontend/src/__tests__/button-interactions.test.ts (12 pass)
+- **Learnings:** Use __dirname not import.meta.dirname for tsx --test compatibility
+---

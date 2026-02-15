@@ -177,9 +177,9 @@ function CampaignsInner() {
 
       {/* KPI Cards */}
       {loading ? (
-        <LoadingSkeleton variant="card" count={4} className="grid grid-cols-2 lg:grid-cols-4 gap-4" />
+        <LoadingSkeleton variant="card" count={4} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" />
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <KpiCard label="Total Spend" value={fmtCurrency(totals.spend)} />
           <KpiCard label="Total Sales" value={fmtCurrency(totals.sales)} />
           <KpiCard label="Orders" value={fmtNumber(totals.orders)} />

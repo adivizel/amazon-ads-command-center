@@ -163,7 +163,7 @@ export default function PortfolioPage() {
           subtitle="Overview of your Amazon Ads performance"
           breadcrumbs={[{ label: "Home" }]}
         />
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
           <LoadingSkeleton variant="card" count={6} className="contents" />
         </div>
         <LoadingSkeleton variant="table-row" count={8} />
@@ -181,7 +181,7 @@ export default function PortfolioPage() {
 
       {/* KPI Cards */}
       {data && (
-        <div className="grid grid-cols-6 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
           <KpiCard
             label="Total Spend"
             value={fmtCurrency(data.totals.spend)}

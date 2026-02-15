@@ -154,9 +154,9 @@ export default function CampaignDetailPage() {
 
       {/* KPI Cards */}
       {loading ? (
-        <LoadingSkeleton variant="card" count={4} className="grid grid-cols-2 lg:grid-cols-4 gap-4" />
+        <LoadingSkeleton variant="card" count={4} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" />
       ) : campaign ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <KpiCard label="Spend" value={fmtCurrency(campaign.spend)} />
           <KpiCard label="Sales" value={fmtCurrency(campaign.sales)} />
           <KpiCard label="Orders" value={fmtNumber(campaign.orders)} />
