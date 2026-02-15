@@ -665,3 +665,109 @@ def delete_decision(decision_id: str) -> bool:
     before = len(_decision_log)
     _decision_log = [d for d in _decision_log if d["id"] != decision_id]
     return len(_decision_log) < before
+
+
+# ── Morning Brief ────────────────────────────────────────────
+
+def get_morning_brief() -> dict:
+    """Return yesterday metrics, week-over-week changes, top recommendations, and alerts."""
+    _ensure()
+    st = _cache["st"]
+    today = _cache["today"]
+
+    # Yesterday
+    yesterday = today - timedelta(days=1)
+    yesterday_df = st[st["date"] == yesterday]
+    yesterday_metrics = _agg(yesterday_df)
+
+    # This week: today-7d to today-1d
+    this_week_start = today - timedelta(days=7)
+    this_week_end = today - timedelta(days=1)
+    this_week_df = st[(st["date"] >= this_week_start) & (st["date"] <= this_week_end)]
+    this_week_metrics = _agg(this_week_df)
+
+    # Previous week: today-14d to today-8d
+    prev_week_start = today - timedelta(days=14)
+    prev_week_end = today - timedelta(days=8)
+    prev_week_df = st[(st["date"] >= prev_week_start) & (st["date"] <= prev_week_end)]
+    prev_week_metrics = _agg(prev_week_df)
+
+    # Week-over-week change percentages
+    wow_change = {}
+    for k in ["sales", "spend", "acos", "orders", "roas"]:
+        cv = this_week_metrics.get(k)
+        pv = prev_week_metrics.get(k)
+        if cv is not None and pv is not None and pv != 0:
+            wow_change[k] = round((cv - pv) / abs(pv) * 100, 2)
+        else:
+            wow_change[k] = None
+
+    # Top recommendations (top 5 by severity)
+    recs = get_recommendations("all", "keyword", 100)
+    severity_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    sorted_recs = sorted(
+        recs,
+        key=lambda r: severity_order.get(str(r.get("severity", "low")).lower(), 3),
+    )
+    top_recommendations = sorted_recs[:5]
+
+    # Alerts
+    # Campaigns over CPA target
+    camps = _cache["camps"]
+    campaigns_over_cpa = 0
+    for _, camp in camps.iterrows():
+        pf = camp.get("product_family", "")
+        target = _target_cpa(pf)
+        camp_data = st[st["campaign_id"] == camp["campaign_id"]]
+        recent = camp_data[(camp_data["date"] >= this_week_start) & (camp_data["date"] <= this_week_end)]
+        agg = _agg(recent)
+        if agg["orders"] > 0 and agg["spend"] / agg["orders"] > target:
+            campaigns_over_cpa += 1
+
+    # Negative candidates: spend > $7, 0 conversions, clicks > 4
+    neg_df = st[(st["date"] >= this_week_start) & (st["date"] <= this_week_end)]
+    neg_agg = neg_df.groupby("search_term").agg(
+        spend=("spend", "sum"),
+        clicks=("clicks", "sum"),
+        orders=("orders", "sum"),
+    ).reset_index()
+    negative_candidates = neg_agg[
+        (neg_agg["spend"] > 7) & (neg_agg["orders"] == 0) & (neg_agg["clicks"] > 4)
+    ]
+    negative_candidates_count = len(negative_candidates)
+
+    # Top performing keywords (top 5 by sales yesterday)
+    if not yesterday_df.empty:
+        top_kw = yesterday_df.groupby("keyword").agg(
+            sales=("sales", "sum"), orders=("orders", "sum")
+        ).sort_values("sales", ascending=False).head(5)
+        top_performing_keywords = [
+            {"keyword": kw, "sales": round(float(row["sales"]), 2), "orders": int(row["orders"])}
+            for kw, row in top_kw.iterrows()
+        ]
+    else:
+        top_performing_keywords = []
+
+    return {
+        "yesterday": {
+            "sales": yesterday_metrics["sales"],
+            "spend": yesterday_metrics["spend"],
+            "acos": yesterday_metrics["acos"],
+            "orders": yesterday_metrics["orders"],
+            "roas": yesterday_metrics["roas"],
+        },
+        "last_week": {
+            "sales": this_week_metrics["sales"],
+            "spend": this_week_metrics["spend"],
+            "acos": this_week_metrics["acos"],
+            "orders": this_week_metrics["orders"],
+            "roas": this_week_metrics["roas"],
+        },
+        "wow_change": wow_change,
+        "top_recommendations": top_recommendations,
+        "alerts": {
+            "campaigns_over_cpa": campaigns_over_cpa,
+            "negative_candidates_count": negative_candidates_count,
+            "top_performing_keywords": top_performing_keywords,
+        },
+    }

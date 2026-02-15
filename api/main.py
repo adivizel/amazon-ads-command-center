@@ -162,6 +162,13 @@ def delete_view(view_id: str):
 
 # ── 7. Decision Log ──────────────────────────────────────────
 
+# ── 6. Morning Brief ─────────────────────────────────────────
+
+@app.get("/api/v1/morning-brief")
+def morning_brief():
+    return _json(data_service.get_morning_brief())
+
+
 class DecisionCreate(BaseModel):
     recommendation_id: str
     decision: str  # 'approved' | 'dismissed'
