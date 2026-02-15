@@ -9,10 +9,12 @@ import TrustBadges from "@/components/TrustBadges";
 import Guarantee from "@/components/Guarantee";
 import Footer from "@/components/Footer";
 import ScrollAnimationWrapper from "@/components/ScrollAnimationWrapper";
+import StickyCTA from "@/components/StickyCTA";
 
 export default function Home() {
   return (
     <main>
+      <StickyCTA />
       <Hero />
       <ScrollAnimationWrapper>
         <SocialProof />
