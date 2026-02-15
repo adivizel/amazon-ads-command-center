@@ -1,0 +1,24 @@
+# Progress Log
+Run: 40eff06a-148e-47bd-a675-dda9a18beab1
+Task: Review and improve Amazon Ads Command Center
+Started: 2026-02-15
+
+## Codebase Patterns
+- Backend: FastAPI in api/main.py, data logic in api/data_service.py (pandas-based, no DB)
+- Rule Engine v2: engine/rules.py + engine/models.py (ActionType, ConfidenceLevel, Severity enums, Recommendation dataclass)
+- data_service.py has its own recommendation logic (simplified), separate from engine/rules.py RuleEngine class
+- Frontend: Next.js app router in frontend/src/app/
+- Tests: pytest with FastAPI TestClient, place in tests/
+- Demo data: CSV files in data/demo/
+- Build: cd frontend && npm run build
+
+---
+
+## 2026-02-15 - US-001: Fix Rule Engine v2 API integration — serialize recommendations properly
+- Updated api/data_service.py get_recommendations() to enrich all recommendation objects with Rule Engine v2 fields
+- Added fields: action (uppercase string), confidence_level (low/medium/high), waterfall_agreement (0-4), is_learning (bool), severity, time_layer
+- Added helper functions: _enrich_recommendation, _compute_waterfall_agreement, _determine_time_layer
+- Learning mode detection for keywords with <100 lifetime clicks
+- Files changed: api/data_service.py, tests/test_recommendations.py (new)
+- **Learnings:** data_service.py doesn't use engine/rules.py RuleEngine.run() — it has its own simplified recommendation logic. The v2 fields were added as an enrichment layer on top.
+---
