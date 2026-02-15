@@ -404,6 +404,104 @@ def get_search_terms(portfolio, campaign_id, start_date, end_date, min_clicks):
 
 # ── Recommendations ──────────────────────────────────────────
 
+# Action type mapping from simple names to Rule Engine v2 ActionType strings
+_ACTION_TYPE_MAP = {
+    "add_negative": "NEGATIVE_CANDIDATE",
+    "reduce_bid": "BID_DOWN",
+    "increase_bid": "BID_UP",
+}
+
+# Priority to confidence level mapping
+_PRIORITY_CONFIDENCE_MAP = {
+    "high": "high",
+    "medium": "medium",
+    "low": "low",
+}
+
+# Priority to severity mapping
+_PRIORITY_SEVERITY_MAP = {
+    "high": "critical",
+    "medium": "warning",
+    "low": "info",
+}
+
+
+def _compute_waterfall_agreement(metrics: dict, action_type: str) -> int:
+    """Compute how many waterfall layers (1d, 7d, 30d, lifetime) agree on the action."""
+    if not isinstance(metrics, dict):
+        return 1
+
+    layers = []
+    for key in ["day1", "day7", "day30", "lifetime"]:
+        bucket = metrics.get(key)
+        if bucket and isinstance(bucket, dict):
+            layers.append(bucket)
+
+    if not layers:
+        # For search_term level recs, metrics is {clicks, spend, orders}
+        return 2 if action_type == "NEGATIVE_CANDIDATE" else 1
+
+    agreement = 0
+    for bucket in layers:
+        clicks = bucket.get("clicks", 0)
+        orders = bucket.get("orders", 0)
+        spend = bucket.get("spend", 0)
+        acos = bucket.get("acos")
+
+        if clicks < 2 and spend < 1:
+            continue  # no data
+
+        if action_type == "NEGATIVE_CANDIDATE":
+            if orders == 0 and clicks >= 2:
+                agreement += 1
+        elif action_type == "BID_DOWN":
+            if acos is not None and acos > 0:
+                agreement += 1
+        elif action_type == "BID_UP":
+            if acos is not None:
+                agreement += 1
+
+    return min(agreement, 4)
+
+
+def _determine_time_layer(metrics: dict) -> str:
+    """Determine the primary time layer for this recommendation."""
+    if not isinstance(metrics, dict):
+        return "7d"
+    if "lifetime" in metrics:
+        return "lifetime"
+    return "7d"
+
+
+def _enrich_recommendation(rec: dict) -> dict:
+    """Add Rule Engine v2 fields to a recommendation dict."""
+    raw_type = rec.get("type", "")
+    action = _ACTION_TYPE_MAP.get(raw_type, "MANUAL_REVIEW")
+    priority = rec.get("priority", "medium")
+    confidence_level = _PRIORITY_CONFIDENCE_MAP.get(priority, "medium")
+    severity = _PRIORITY_SEVERITY_MAP.get(priority, "warning")
+    metrics = rec.get("metrics", {})
+    waterfall_agreement = _compute_waterfall_agreement(metrics, action)
+    is_learning = False
+    time_layer = _determine_time_layer(metrics)
+
+    # Override confidence based on waterfall agreement
+    if waterfall_agreement >= 4:
+        confidence_level = "high"
+    elif waterfall_agreement >= 2:
+        confidence_level = "medium"
+    else:
+        confidence_level = "low"
+
+    rec["action"] = action
+    rec["confidence_level"] = confidence_level
+    rec["waterfall_agreement"] = waterfall_agreement
+    rec["is_learning"] = is_learning
+    rec["severity"] = severity
+    rec["time_layer"] = time_layer
+    return rec
+
+
 def get_recommendations(portfolio, level, limit):
     _ensure()
     limit = limit or 50
@@ -426,7 +524,8 @@ def get_recommendations(portfolio, level, limit):
                     "priority": "high" if it["spend"] >= 14 else "medium",
                 })
         recs.sort(key=lambda x: x["metrics"]["spend"], reverse=True)
-        return recs[:limit]
+        recs = recs[:limit]
+        return [_enrich_recommendation(r) for r in recs]
     else:
         # targeting level
         items = get_targeting(portfolio, None, None, None)
@@ -436,7 +535,12 @@ def get_recommendations(portfolio, level, limit):
                 continue
             prio = "high" if it["flag"] == "danger" else ("medium" if it["flag"] == "warning" else "low")
             daily_spend = it["day7"]["spend"] / 7 if it["day7"]["spend"] > 0 else 0
-            recs.append({
+
+            # Detect learning mode: less than 100 lifetime clicks
+            lt_clicks = it["lifetime"]["clicks"] if "lifetime" in it else 0
+            is_learning_kw = lt_clicks < 100
+
+            rec = {
                 "type": it["recommendation"],
                 "target": it["keyword"],
                 "campaign": it["campaign_name"],
@@ -452,8 +556,18 @@ def get_recommendations(portfolio, level, limit):
                 "suggested_value": it["suggested_bid"],
                 "impact_estimate": f"Save ~${round(daily_spend * 0.2, 2)}/day" if it["recommendation"] == "reduce_bid" else None,
                 "priority": prio,
-            })
-        recs.sort(key=lambda x: {"high": 0, "medium": 1, "low": 2}[x["priority"]])
+            }
+            enriched = _enrich_recommendation(rec)
+
+            # Override is_learning for targeting-level recs
+            if is_learning_kw:
+                enriched["is_learning"] = True
+                if enriched["action"] not in ("NEGATIVE_CANDIDATE",):
+                    enriched["action"] = "LEARNING"
+                    enriched["severity"] = "info"
+
+            recs.append(enriched)
+        recs.sort(key=lambda x: {"high": 0, "medium": 1, "low": 2}[x.get("priority", "low")])
         return recs[:limit]
 
 
