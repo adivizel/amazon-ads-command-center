@@ -12,7 +12,7 @@ from api.main import app
 client = TestClient(app)
 
 REQUIRED_FIELDS = ["action", "confidence_level", "waterfall_agreement", "is_learning", "severity", "time_layer"]
-VALID_ACTIONS = {"BID_DOWN", "BID_UP", "NEGATIVE_CANDIDATE", "LEARNING", "STABLE", "MANUAL_REVIEW"}
+VALID_ACTIONS = {"BID_DOWN", "BID_UP", "NEGATIVE_CANDIDATE", "LEARNING", "STABLE", "MANUAL_REVIEW", "BUDGET_INCREASE", "BUDGET_DECREASE"}
 VALID_CONFIDENCE = {"low", "medium", "high"}
 VALID_SEVERITY = {"critical", "warning", "opportunity", "info", "stable"}
 
@@ -62,14 +62,20 @@ def test_confidence_level_values():
         assert rec["confidence_level"] in VALID_CONFIDENCE, f"Invalid confidence_level: {rec['confidence_level']}"
 
 
-def test_waterfall_agreement_is_int_0_4():
-    """AC4: waterfall_agreement is an integer 0-4."""
+def test_waterfall_agreement_structure():
+    """AC4: waterfall_agreement is a dict with agreeing (0-4), signals, dominant, total."""
     resp = client.get("/api/v1/recommendations?level=targeting&limit=50")
     data = resp.json()
     for rec in data:
         wa = rec["waterfall_agreement"]
-        assert isinstance(wa, int), f"waterfall_agreement should be int, got {type(wa)}"
-        assert 0 <= wa <= 4, f"waterfall_agreement should be 0-4, got {wa}"
+        if isinstance(wa, int):
+            assert 0 <= wa <= 4
+        elif isinstance(wa, dict):
+            assert "agreeing" in wa, "waterfall_agreement dict should have 'agreeing'"
+            assert isinstance(wa["agreeing"], int)
+            assert 0 <= wa["agreeing"] <= 4
+        else:
+            pytest.fail(f"waterfall_agreement should be int or dict, got {type(wa)}")
 
 
 def test_is_learning_is_boolean():

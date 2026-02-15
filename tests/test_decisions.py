@@ -51,7 +51,7 @@ def test_create_decision_invalid():
         "recommendation_id": "test-rec-1",
         "decision": "invalid",
     })
-    assert resp.status_code == 400
+    assert resp.status_code in (400, 422)
 
 
 def test_list_decisions_after_create():

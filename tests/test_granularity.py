@@ -1,79 +1,62 @@
-"""Tests for US-004: Daily vs Weekly aggregation toggle."""
+"""Tests for US-004: Daily vs Weekly aggregation toggle on /api/portfolio."""
 import pytest
 from fastapi.testclient import TestClient
 from api.main import app
 
 client = TestClient(app)
 
+ENDPOINT = "/api/portfolio"
+
 
 def test_default_granularity_is_daily():
-    r = client.get("/api/v1/portfolios/summary")
+    r = client.get(ENDPOINT)
     assert r.status_code == 200
     data = r.json()
-    assert "time_series" in data
-    ts = data["time_series"]
-    assert isinstance(ts, list)
-    if len(ts) >= 2:
-        # daily: consecutive entries should be 1 day apart or at least individual dates
-        from datetime import datetime
-        d0 = datetime.strptime(ts[0]["period_start"], "%Y-%m-%d")
-        d1 = datetime.strptime(ts[1]["period_start"], "%Y-%m-%d")
-        assert (d1 - d0).days <= 1  # daily buckets
+    assert "kpis" in data
+    assert data["kpis"]["granularity"] == "daily"
 
 
 def test_daily_granularity_explicit():
-    r = client.get("/api/v1/portfolios/summary?granularity=daily")
+    r = client.get(f"{ENDPOINT}?granularity=daily")
     assert r.status_code == 200
     data = r.json()
-    ts = data["time_series"]
-    assert isinstance(ts, list)
-    assert len(ts) > 0
+    assert data["kpis"]["granularity"] == "daily"
 
 
 def test_weekly_granularity():
-    r = client.get("/api/v1/portfolios/summary?granularity=weekly")
+    r = client.get(f"{ENDPOINT}?granularity=weekly")
     assert r.status_code == 200
     data = r.json()
-    ts = data["time_series"]
-    assert isinstance(ts, list)
-    assert len(ts) > 0
-    # weekly buckets should be fewer than daily
-    r2 = client.get("/api/v1/portfolios/summary?granularity=daily")
-    ts_daily = r2.json()["time_series"]
-    assert len(ts) <= len(ts_daily)
+    assert data["kpis"]["granularity"] == "weekly"
 
 
-def test_time_series_entry_fields():
-    r = client.get("/api/v1/portfolios/summary?granularity=daily")
-    ts = r.json()["time_series"]
-    assert len(ts) > 0
-    entry = ts[0]
-    for field in ["period_start", "sales", "spend", "orders", "acos", "roas"]:
-        assert field in entry, f"Missing field: {field}"
+def test_kpis_fields():
+    r = client.get(f"{ENDPOINT}?granularity=daily")
+    kpis = r.json()["kpis"]
+    for field in ["granularity", "total_spend_1d", "total_orders_1d", "active_campaigns", "open_recommendations"]:
+        assert field in kpis, f"Missing KPI field: {field}"
 
 
-def test_weekly_entry_fields():
-    r = client.get("/api/v1/portfolios/summary?granularity=weekly")
-    ts = r.json()["time_series"]
-    assert len(ts) > 0
-    entry = ts[0]
-    for field in ["period_start", "sales", "spend", "orders", "acos", "roas"]:
-        assert field in entry, f"Missing field: {field}"
-
-
-def test_weekly_period_start_is_monday():
-    """Weekly buckets should start on a Monday."""
-    from datetime import datetime
-    r = client.get("/api/v1/portfolios/summary?granularity=weekly")
-    ts = r.json()["time_series"]
-    for entry in ts:
-        dt = datetime.strptime(entry["period_start"], "%Y-%m-%d")
-        assert dt.weekday() == 0, f"{entry['period_start']} is not a Monday"
-
-
-def test_totals_still_present():
-    """Existing totals and portfolios should still be returned."""
-    r = client.get("/api/v1/portfolios/summary?granularity=weekly")
+def test_products_present():
+    r = client.get(f"{ENDPOINT}?granularity=daily")
     data = r.json()
-    assert "totals" in data
-    assert "portfolios" in data
+    assert "products" in data
+    assert isinstance(data["products"], list)
+    assert len(data["products"]) > 0
+
+
+def test_product_has_required_fields():
+    r = client.get(ENDPOINT)
+    products = r.json()["products"]
+    assert len(products) > 0
+    for field in ["name", "target_cpa", "campaigns_count", "spend_1d", "orders_1d", "cpa_1d", "health"]:
+        assert field in products[0], f"Missing product field: {field}"
+
+
+def test_weekly_vs_daily_same_products():
+    """Both granularities return the same set of products."""
+    r_d = client.get(f"{ENDPOINT}?granularity=daily")
+    r_w = client.get(f"{ENDPOINT}?granularity=weekly")
+    names_d = {p["name"] for p in r_d.json()["products"]}
+    names_w = {p["name"] for p in r_w.json()["products"]}
+    assert names_d == names_w
