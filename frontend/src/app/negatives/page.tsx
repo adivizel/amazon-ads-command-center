@@ -5,40 +5,8 @@ import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency, fmtNumber } from "@/lib/api";
 import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
 import { PageSkeleton } from "@/components/loading-skeleton";
+import { NegativeCandidate } from "@/lib/types";
 import { Ban, Check, CheckCheck, AlertTriangle, ChevronDown, ChevronRight, ArrowUpDown } from "lucide-react";
-
-interface WaterfallSignal {
-  key: string;
-  label: string;
-  signal: string;
-  spend: number;
-  orders: number;
-}
-
-interface WaterfallAgreement {
-  signals: WaterfallSignal[];
-  agreeing: number;
-  total: number;
-  dominant: string;
-}
-
-interface NegativeCandidate {
-  search_term: string;
-  keyword: string;
-  match_type: string;
-  campaign_name: string;
-  product_family: string;
-  clicks: number;
-  impressions: number;
-  spend: number;
-  orders: number;
-  sales: number;
-  acos: number | null;
-  confidence_score: number;
-  confidence_level: string;
-  waterfall_agreement: WaterfallAgreement;
-  negative_reason: string | null;
-}
 
 type SortOption = "spend" | "clicks" | "confidence";
 
@@ -304,7 +272,7 @@ function NegativesContent() {
 
                               {/* Waterfall mini visualization */}
                               <div className="flex items-center gap-1 mt-3">
-                                {term.waterfall_agreement.signals.map((sig) => (
+                                {(term.waterfall_agreement.signals || []).map((sig) => (
                                   <div key={sig.key} className="flex flex-col items-center gap-0.5">
                                     <div className={`w-8 h-2 rounded-full ${SIGNAL_COLORS[sig.signal] || SIGNAL_COLORS.no_data}`} />
                                     <span className="text-[8px] text-white/20">{sig.key}</span>

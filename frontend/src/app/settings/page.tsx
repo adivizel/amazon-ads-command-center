@@ -8,18 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fetchApi, fmtCurrency } from "@/lib/api";
+import { ProductTarget, SettingsData } from "@/lib/types";
 import { Save, CheckCircle, AlertCircle } from "lucide-react";
-
-interface ProductTarget {
-  target_cpa: number;
-  target_acos: number;
-  priority: string;
-}
-
-interface SettingsData {
-  product_families: Record<string, ProductTarget>;
-  defaults: Record<string, number>;
-}
 
 type EditableTargets = Record<string, { target_cpa: string; target_acos: string; priority: string }>;
 

@@ -128,3 +128,15 @@ Started: 2026-02-15
 - Files changed: frontend/src/components/performance-chart.tsx, frontend/src/app/page.tsx
 - Tests: 6 tests in performance-chart.test.tsx (render, loading, weekly aggregation, portfolio param)
 ---
+
+## 2026-02-15 18:10 - US-017: Code quality fixes — error handling, loading states, TypeScript strictness
+- Created frontend/src/lib/types.ts with shared interfaces (Recommendation, Portfolio, Campaign, Decision, NegativeCandidate, etc.)
+- Created ErrorBoundary class component and ErrorState functional component in components/error-boundary.tsx
+- Created CardSkeleton, TableSkeleton, PageSkeleton loading components in components/loading-skeleton.tsx
+- Updated all pages (recommendations, dashboard, decision-log, negatives, harvest, campaigns, search-terms, targeting, analytics, settings) to use ErrorBoundary wrapper and ErrorState with retry buttons
+- Fixed NumpyEncoder: added handlers for np.bool_, np.datetime64 NaT, pd.Timestamp, pd.NaT, pd.NA
+- Added _sanitize() helper to recursively replace NaN/Inf with None in serialized output
+- Added Pydantic field_validator to DecisionCreate model for recommendation_id (non-empty) and decision (approved/dismissed only)
+- Files changed: api/main.py, frontend/src/lib/types.ts, frontend/src/components/error-boundary.tsx, frontend/src/components/loading-skeleton.tsx, all page.tsx files, tests/test_code_quality.py
+- **Learnings:** np.float64 values are serialized as native floats by Python json module, so NumpyEncoder.default() is NOT called for them — need post-processing via _sanitize() to handle NaN/Inf
+---

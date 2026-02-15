@@ -6,34 +6,10 @@ import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency, fmtNumber, fmtPercent } from "@/lib/api";
 import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
 import { PageSkeleton } from "@/components/loading-skeleton";
+import { WaterfallPeriod, TargetingRow } from "@/lib/types";
 import { ChevronUp, ChevronDown } from "lucide-react";
 
 const ACOS_TARGET = 25;
-
-interface WaterfallPeriod {
-  clicks: number;
-  orders: number;
-  spend: number;
-  sales: number;
-  acos: number | null;
-  impressions: number;
-}
-
-interface TargetingRow {
-  keyword: string;
-  match_type: string;
-  campaign_name: string;
-  product_family: string;
-  current_bid: number;
-  suggested_bid: number;
-  day1: WaterfallPeriod;
-  day7: WaterfallPeriod;
-  day30: WaterfallPeriod;
-  lifetime: WaterfallPeriod;
-  flag: string;
-  recommendation: string;
-  recommendation_reason: string;
-}
 
 function WaterfallCell({ period, label }: { period: WaterfallPeriod; label: string }) {
   // Determine severity color

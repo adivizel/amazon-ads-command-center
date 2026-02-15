@@ -20,65 +20,7 @@ import {
   ReferenceLine,
 } from "recharts";
 import { ChevronRight } from "lucide-react";
-
-interface Campaign {
-  campaign_id: string;
-  campaign_name: string;
-  campaign_type: string;
-  match_type: string;
-  daily_budget: number;
-  spend_1d: number;
-  orders_1d: number;
-  cpa_1d: number;
-  cpa_7d: number;
-  budget_utilization: number;
-  health: string;
-  recommendations_count: number;
-  status: string;
-}
-
-interface Recommendation {
-  id: string;
-  keyword: string;
-  campaign: string;
-  action: string;
-  severity: string;
-  reason: string;
-  current_bid: number;
-  recommended_bid: number;
-  bid_change: number;
-  confidence?: number;
-}
-
-interface DailyData {
-  date: string;
-  spend: number;
-  sales: number;
-  orders: number;
-  cpa: number;
-}
-
-interface ProductData {
-  product: {
-    name: string;
-    target_cpa: number;
-    health: string;
-  };
-  kpis: {
-    spend_1d: number;
-    spend_7d: number;
-    spend_30d: number;
-    orders_1d: number;
-    orders_7d: number;
-    orders_30d: number;
-    cpa_1d: number;
-    cpa_7d: number;
-    cpa_30d: number;
-  };
-  campaigns: Campaign[];
-  recommendations: Recommendation[];
-  daily_performance: DailyData[];
-}
+import { ProductCampaign as Campaign, ProductRecommendation as Recommendation, DailyData, ProductData } from "@/lib/types";
 
 const healthColors: Record<string, string> = {
   critical: "bg-red-500",

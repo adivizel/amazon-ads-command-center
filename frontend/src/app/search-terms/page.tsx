@@ -6,27 +6,9 @@ import { fetchApi, fmtCurrency, fmtNumber, fmtPercent } from "@/lib/api";
 import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
 import { PageSkeleton } from "@/components/loading-skeleton";
 import { DataTable, Column } from "@/components/data-table";
+import { SearchTerm } from "@/lib/types";
 
 const ACOS_TARGET = 25;
-
-interface SearchTerm {
-  search_term: string;
-  keyword: string;
-  match_type: string;
-  campaign_name: string;
-  product_family: string;
-  clicks: number;
-  impressions: number;
-  spend: number;
-  orders: number;
-  sales: number;
-  acos: number | null;
-  ctr: number;
-  cvr: number;
-  is_negative_candidate: boolean;
-  negative_reason: string | null;
-  performance: string;
-}
 
 function perfBadge(acos: number | null, orders: number): { label: string; className: string } {
   if (orders === 0 || acos === null) return { label: "No Data", className: "bg-white/[0.06] text-white/25 border-white/[0.08]" };

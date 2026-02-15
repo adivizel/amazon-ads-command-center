@@ -24,38 +24,7 @@ import {
   LabelList,
 } from 'recharts';
 
-/* ── types ── */
-interface DailyTrend {
-  date: string;
-  spend: number;
-  sales: number;
-  orders: number;
-  acos: number;
-}
-interface ProductBreakdown {
-  product_family: string;
-  spend: number;
-  sales: number;
-  orders: number;
-}
-interface KeywordRow {
-  keyword: string;
-  spend: number;
-  orders: number;
-  acos: number;
-}
-interface AcosDaily {
-  date: string;
-  acos: number;
-  target: number;
-}
-interface AnalyticsData {
-  daily_trend: DailyTrend[];
-  by_product: ProductBreakdown[];
-  by_campaign_type: { type: string; spend: number; sales: number }[];
-  top_keywords: KeywordRow[];
-  acos_daily: AcosDaily[];
-}
+import { DailyTrend, ProductBreakdown, KeywordRow, AcosDaily, AnalyticsData } from "@/lib/types";
 
 /* ── constants ── */
 const PIE_COLORS = ['#6C5CE7', '#3B82F6', '#00D26A', '#FBBF24', '#EF4444', '#EC4899'];

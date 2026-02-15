@@ -10,33 +10,7 @@ import { BudgetPacing } from "@/components/budget-pacing";
 import { PerformanceChart } from "@/components/performance-chart";
 import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
 import { PageSkeleton } from "@/components/loading-skeleton";
-
-interface Product {
-  name: string;
-  target_cpa: number;
-  campaigns_count: number;
-  spend_1d: number;
-  orders_1d: number;
-  cpa_1d: number;
-  cpa_7d: number;
-  cpa_30d: number;
-  health: string;
-  recommendations_count: number;
-  critical_count: number;
-}
-
-interface PortfolioData {
-  kpis: {
-    total_spend_1d: number;
-    total_orders_1d: number;
-    overall_cpa_1d: number;
-    overall_cpa_7d: number;
-    active_campaigns: number;
-    open_recommendations: number;
-    critical_count: number;
-  };
-  products: Product[];
-}
+import { DashboardProduct as Product, DashboardData as PortfolioData } from "@/lib/types";
 
 function healthBorderColor(health: string) {
   if (health === "critical") return "border-l-red-500";

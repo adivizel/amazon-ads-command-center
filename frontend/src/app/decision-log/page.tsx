@@ -4,25 +4,8 @@ import { useEffect, useState, useCallback } from "react";
 import { fetchApi } from "@/lib/api";
 import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
 import { PageSkeleton } from "@/components/loading-skeleton";
+import { Decision, DecisionsResponse } from "@/lib/types";
 import { ClipboardList, Undo2, Check, X, Filter } from "lucide-react";
-
-interface Decision {
-  id: string;
-  recommendation_id: string;
-  keyword: string;
-  campaign: string;
-  action: string;
-  reason: string;
-  decision: "approved" | "dismissed";
-  decided_at: string;
-}
-
-interface DecisionsResponse {
-  decisions: Decision[];
-  total: number;
-  page: number;
-  page_size: number;
-}
 
 const actionLabels: Record<string, string> = {
   BID_DOWN: "Bid Down",
@@ -151,7 +134,7 @@ function DecisionLogContent() {
             >
               {/* Timestamp */}
               <div className="text-xs text-white/40 tabular-nums">
-                {new Date(d.decided_at).toLocaleString("en-US", {
+                {new Date(d.decided_at || d.timestamp || "").toLocaleString("en-US", {
                   month: "short",
                   day: "numeric",
                   hour: "2-digit",
@@ -170,7 +153,7 @@ function DecisionLogContent() {
               {/* Action */}
               <div>
                 <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-white/[0.06] text-white/50">
-                  {actionLabels[d.action] || d.action || "—"}
+                  {(d.action && actionLabels[d.action]) || d.action || "—"}
                 </span>
               </div>
 

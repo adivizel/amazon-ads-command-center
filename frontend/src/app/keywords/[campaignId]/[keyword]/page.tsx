@@ -20,69 +20,7 @@ import {
   Tooltip,
 } from "recharts";
 
-/* ── types ─────────────────────────────────────────────── */
-
-interface KeywordData {
-  keyword: string;
-  campaign_id: string;
-  campaign_name: string;
-  product_family: string;
-  match_type: string;
-  current_bid: number;
-  target_cpa: number;
-  is_protected: boolean;
-  top_of_search_pct: number;
-  waterfall: {
-    layer_1d: {
-      clicks: number;
-      spend: number;
-      orders: number;
-      cpa: number | null;
-      acos: number | null;
-      status: string;
-      reason: string;
-    };
-    layer_7d: {
-      clicks: number;
-      spend: number;
-      orders: number;
-      cpa: number | null;
-      acos: number | null;
-      status: string;
-      reason: string;
-    };
-    layer_30d: {
-      clicks: number;
-      spend: number;
-      orders: number;
-      cpa: number | null;
-      acos: number | null;
-      status: string;
-      reason: string;
-    };
-    layer_lifetime: {
-      clicks: number;
-      spend: number;
-      orders: number;
-      cpa: number | null;
-      acos: number | null;
-      status: string;
-      reason: string;
-    };
-  };
-  recommendation: {
-    id: string;
-    action: string;
-    severity: string;
-    reason: string;
-    confidence_score: number;
-    time_layer: string;
-    current_bid: number;
-    recommended_bid: number;
-    bid_change: number;
-  } | null;
-  daily_data: { date: string; spend: number; orders: number; clicks: number }[];
-}
+import { KeywordData } from "@/lib/types";
 
 /* ── skeleton ──────────────────────────────────────────── */
 

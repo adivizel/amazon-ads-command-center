@@ -4,33 +4,8 @@ import { useEffect, useState, useCallback } from "react";
 import { fetchApi } from "@/lib/api";
 import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
 import { PageSkeleton } from "@/components/loading-skeleton";
+import { HarvestCandidate, CompetitorTerm } from "@/lib/types";
 import { Sprout, Search, ShieldAlert } from "lucide-react";
-
-interface HarvestCandidate {
-  search_term: string;
-  campaign: string;
-  product_family: string;
-  match_type: string;
-  orders: number;
-  clicks: number;
-  spend: number;
-  sales: number;
-  cpa: number;
-  suggested_match_type: string;
-  suggested_bid: number;
-}
-
-interface CompetitorTerm {
-  search_term: string;
-  campaign: string;
-  product_family: string;
-  impressions: number;
-  clicks: number;
-  ctr: number;
-  spend: number;
-  orders: number;
-  competitive_pressure: string;
-}
 
 function HarvestContent() {
   const [candidates, setCandidates] = useState<HarvestCandidate[]>([]);

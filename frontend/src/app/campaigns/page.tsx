@@ -8,26 +8,7 @@ import { DataTable, Column } from "@/components/data-table";
 import { Breadcrumb } from "@/components/breadcrumb";
 import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
 import { PageSkeleton } from "@/components/loading-skeleton";
-
-interface Campaign {
-  campaign_id: string;
-  campaign_name: string;
-  campaign_type: string;
-  product_family: string;
-  match_type: string;
-  spend: number;
-  clicks: number;
-  impressions: number;
-  orders: number;
-  sales: number;
-  acos: number;
-  roas: number;
-  ctr: number;
-  cvr: number;
-  cpc: number;
-  daily_budget: number;
-  status: string;
-}
+import { Campaign } from "@/lib/types";
 
 const campaignTypes = ["All", "SP", "SB", "SD"];
 const statuses = ["All", "Active", "Paused"];

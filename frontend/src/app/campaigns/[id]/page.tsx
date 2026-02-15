@@ -24,72 +24,7 @@ import {
   cpaColorClass,
 } from "@/lib/api";
 
-/* ── types ─────────────────────────────────────────────── */
-
-interface Keyword {
-  keyword: string;
-  match_type: string;
-  bid: number;
-  impressions_7d: number;
-  clicks_7d: number;
-  spend_7d: number;
-  orders_7d: number;
-  cpa_7d: number;
-  acos_7d: number;
-  top_of_search_pct: number;
-  recommendation: {
-    id: string;
-    action: string;
-    severity: string;
-    reason: string;
-    current_bid: number;
-    recommended_bid: number;
-    bid_change: number;
-  } | null;
-  health: string;
-}
-
-interface CampaignData {
-  campaign: {
-    campaign_id: string;
-    campaign_name: string;
-    campaign_type: string;
-    match_type: string;
-    product_family: string;
-    daily_budget: number;
-    status: string;
-    health: string;
-    target_cpa: number;
-    target_acos: number;
-  };
-  kpis: {
-    spend_1d: number;
-    spend_7d: number;
-    spend_30d: number;
-    clicks_1d: number;
-    clicks_7d: number;
-    clicks_30d: number;
-    orders_1d: number;
-    orders_7d: number;
-    orders_30d: number;
-    cpa_1d: number;
-    cpa_7d: number;
-    cpa_30d: number;
-    acos_1d: number;
-    acos_7d: number;
-    acos_30d: number;
-  };
-  budget: {
-    daily_budget: number;
-    spend_today: number;
-    utilization: number;
-    recommendation: string | null;
-    recommended_budget: number | null;
-    reason: string;
-  };
-  keywords: Keyword[];
-  daily_performance: { date: string; spend: number; orders: number }[];
-}
+import { CampaignKeyword as Keyword, CampaignData } from "@/lib/types";
 
 /* ── skeleton ──────────────────────────────────────────── */
 
