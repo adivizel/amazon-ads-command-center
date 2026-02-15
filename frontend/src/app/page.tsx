@@ -7,6 +7,8 @@ import { fetchApi, fmtCurrency, fmtNumber, fmtPercent, fmtRoas } from "@/lib/api
 import { KpiCard } from "@/components/kpi-card";
 import { DataTable, Column } from "@/components/data-table";
 import { Lightbulb } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
+import { LoadingSkeleton } from "@/components/loading-skeleton";
 
 interface PortfolioSummary {
   portfolios: Array<{
@@ -156,19 +158,26 @@ export default function PortfolioPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-6 gap-3">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="h-24 bg-white/[0.03] rounded-xl animate-pulse" />
-          ))}
+        <PageHeader
+          title="Dashboard"
+          subtitle="Overview of your Amazon Ads performance"
+          breadcrumbs={[{ label: "Home" }]}
+        />
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <LoadingSkeleton variant="card" count={6} className="contents" />
         </div>
-        <div className="h-96 bg-white/[0.03] rounded-xl animate-pulse" />
+        <LoadingSkeleton variant="table-row" count={8} />
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-bold">Portfolio Overview</h1>
+      <PageHeader
+        title="Dashboard"
+        subtitle="Overview of your Amazon Ads performance"
+        breadcrumbs={[{ label: "Home" }]}
+      />
 
       {/* KPI Cards */}
       {data && (
