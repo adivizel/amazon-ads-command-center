@@ -1,6 +1,6 @@
 import Hero from "@/components/Hero";
 import SocialProof from "@/components/SocialProof";
-import ProblemAgitateSolve from "@/components/ProblemAgitateSolve";
+import PASSection from "@/components/PASSection";
 import Features from "@/components/Features";
 import BeforeAfter from "@/components/BeforeAfter";
 import BundlePricing from "@/components/BundlePricing";
@@ -14,7 +14,7 @@ export default function Home() {
     <main>
       <Hero />
       <SocialProof />
-      <ProblemAgitateSolve />
+      <PASSection />
       <Features />
       <BeforeAfter />
       <BundlePricing />
