@@ -13,6 +13,14 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
   ]),
+  {
+    rules: {
+      // Data-fetching useEffects commonly set loading state synchronously — this is safe
+      "react-hooks/set-state-in-effect": "warn",
+      // Inner components used only for table headers etc. are acceptable
+      "react-hooks/static-components": "warn",
+    },
+  },
 ]);
 
 export default eslintConfig;

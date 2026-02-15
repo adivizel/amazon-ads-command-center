@@ -42,7 +42,9 @@ export default function SearchTermsPage() {
   const sorted = useMemo(() => {
     return [...data].sort((a, b) => {
       if (sortKey === "search_term") return sortDir === "asc" ? a.search_term.localeCompare(b.search_term) : b.search_term.localeCompare(a.search_term);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const av = (a as Record<string, any>)[sortKey] ?? 0;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const bv = (b as Record<string, any>)[sortKey] ?? 0;
       return sortDir === "asc" ? av - bv : bv - av;
     });

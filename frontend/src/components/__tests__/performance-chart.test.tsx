@@ -56,7 +56,7 @@ describe("PerformanceChart", () => {
   });
 
   it("passes portfolio parameter to fetchApi", async () => {
-    const { fetchApi } = require("@/lib/api");
+    const { fetchApi } = await import("@/lib/api") as { fetchApi: jest.Mock };
     fetchApi.mockClear();
     render(<PerformanceChart granularity="daily" portfolio="Dr Brace" />);
     await waitFor(() => {

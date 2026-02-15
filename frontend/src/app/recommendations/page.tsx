@@ -354,7 +354,7 @@ function RecommendationsContent() {
                   <button
                     onClick={() => setExpanded(prev => {
                       const next = new Set(prev);
-                      next.has(rec.id) ? next.delete(rec.id) : next.add(rec.id);
+                      if (next.has(rec.id)) { next.delete(rec.id); } else { next.add(rec.id); }
                       return next;
                     })}
                     className="flex items-center gap-1.5 text-[10px] text-white/30 hover:text-white/50 transition-colors"

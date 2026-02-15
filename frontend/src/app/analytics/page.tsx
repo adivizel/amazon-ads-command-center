@@ -139,7 +139,7 @@ export default function AnalyticsPage() {
             <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
             <XAxis dataKey="date" {...AXIS_PROPS} tickFormatter={fmtDate} />
             <YAxis {...AXIS_PROPS} tickFormatter={fmtDollarAxis} />
-            <Tooltip contentStyle={TOOLTIP_STYLE} formatter={((v: number) => fmtCurrency(v)) as any} labelFormatter={fmtDate as any} />
+            <Tooltip contentStyle={TOOLTIP_STYLE} formatter={((v: number) => fmtCurrency(v)) as never} labelFormatter={fmtDate as never} />
             <Area type="monotone" dataKey="spend" stroke="#6C5CE7" fill="url(#gradSpend)" name="Spend" />
             <Area type="monotone" dataKey="sales" stroke="#00D26A" fill="url(#gradRevenue)" name="Revenue" />
           </AreaChart>
@@ -156,7 +156,7 @@ export default function AnalyticsPage() {
               <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
               <XAxis dataKey="date" {...AXIS_PROPS} tickFormatter={fmtDate} />
               <YAxis {...AXIS_PROPS} tickFormatter={(v: number) => `${v}%`} />
-              <Tooltip contentStyle={TOOLTIP_STYLE} formatter={((v: number) => `${v.toFixed(1)}%`) as any} labelFormatter={fmtDate as any} />
+              <Tooltip contentStyle={TOOLTIP_STYLE} formatter={((v: number) => `${v.toFixed(1)}%`) as never} labelFormatter={fmtDate as never} />
               <ReferenceLine y={acosTarget} stroke="#EF4444" strokeDasharray="6 4" label={{ value: `Target ${acosTarget}%`, fill: '#EF4444', fontSize: 11, position: 'insideTopRight' }} />
               <Line type="monotone" dataKey="acos" stroke="#3B82F6" strokeWidth={2} dot={false} name="ACoS" />
             </LineChart>
@@ -182,7 +182,7 @@ export default function AnalyticsPage() {
                   <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
                 ))}
               </Pie>
-              <Tooltip contentStyle={TOOLTIP_STYLE} formatter={((v: number) => fmtCurrency(v)) as any} />
+              <Tooltip contentStyle={TOOLTIP_STYLE} formatter={((v: number) => fmtCurrency(v)) as never} />
               <Legend
                 verticalAlign="bottom"
                 iconType="circle"
@@ -211,12 +211,12 @@ export default function AnalyticsPage() {
               <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
               <XAxis type="number" {...AXIS_PROPS} tickFormatter={fmtDollarAxis} />
               <YAxis type="category" dataKey="keyword" {...AXIS_PROPS} width={130} />
-              <Tooltip contentStyle={TOOLTIP_STYLE} formatter={((v: number) => fmtCurrency(v)) as any} />
+              <Tooltip contentStyle={TOOLTIP_STYLE} formatter={((v: number) => fmtCurrency(v)) as never} />
               <Bar dataKey="spend" radius={[0, 4, 4, 0]} name="Spend">
                 {topKw.map((kw, i) => (
                   <Cell key={i} fill={kw.acos <= (acosTarget * 1.2) ? '#00D26A' : kw.acos <= (acosTarget * 1.8) ? '#FBBF24' : '#EF4444'} />
                 ))}
-                <LabelList dataKey="spend" position="right" formatter={((v: number) => fmtCurrency(v)) as any} style={{ fill: '#64748B', fontSize: 11 }} />
+                <LabelList dataKey="spend" position="right" formatter={((v: number) => fmtCurrency(v)) as never} style={{ fill: '#64748B', fontSize: 11 }} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
