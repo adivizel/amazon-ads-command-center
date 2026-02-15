@@ -78,6 +78,9 @@ const recIcons: Record<string, string> = {
   add_negative: "🚫",
 };
 
+import { PageHeader } from "@/components/page-header";
+import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { ErrorState } from "@/components/error-state";
 import { Suspense } from "react";
 
 function TargetingInner() {
@@ -85,6 +88,7 @@ function TargetingInner() {
   const f = useFilters();
   const [data, setData] = useState<TargetingRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState("lifetime_spend");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -104,9 +108,10 @@ function TargetingInner() {
     });
     if (f.portfolio !== "All") params.set("portfolio", f.portfolio);
     if (campaignFilter !== "All") params.set("campaign_id", campaignFilter);
+    setError(null);
     fetchApi<TargetingRow[]>(`/api/v1/targeting?${params}`)
       .then(setData)
-      .catch(() => setData([]))
+      .catch((err) => { setData([]); setError(err?.message || "Failed to load targeting data"); })
       .finally(() => setLoading(false));
   }, [f.startDate, f.endDate, f.portfolio, campaignFilter]);
 
@@ -147,9 +152,28 @@ function TargetingInner() {
     </th>
   );
 
+  const reload = () => {
+    setLoading(true);
+    setError(null);
+    const params = new URLSearchParams({ start_date: f.startDate, end_date: f.endDate });
+    if (f.portfolio !== "All") params.set("portfolio", f.portfolio);
+    if (campaignFilter !== "All") params.set("campaign_id", campaignFilter);
+    fetchApi<TargetingRow[]>(`/api/v1/targeting?${params}`)
+      .then(setData)
+      .catch((err) => { setData([]); setError(err?.message || "Failed to load targeting data"); })
+      .finally(() => setLoading(false));
+  };
+
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">Targeting</h1>
+    <div className="space-y-6">
+      <PageHeader
+        title="Targeting"
+        subtitle="Manage keywords and targeting across campaigns"
+        breadcrumbs={[
+          { label: "Home", href: "/" },
+          { label: "Targeting" },
+        ]}
+      />
 
       {/* Filters */}
       <div className="flex items-center gap-3">
@@ -166,9 +190,12 @@ function TargetingInner() {
       </div>
 
       {loading ? (
-        <div className="h-96 bg-white/[0.03] rounded-xl animate-pulse" />
+        <LoadingSkeleton variant="table-row" count={8} />
+      ) : error ? (
+        <ErrorState message={error} onRetry={reload} />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-white/[0.06]">
+        <div className="bg-[rgba(255,255,255,0.04)] border border-white/5 rounded-2xl overflow-hidden">
+        <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-white/[0.03]">
@@ -284,6 +311,7 @@ function TargetingInner() {
               ))}
             </tbody>
           </table>
+        </div>
         </div>
       )}
     </div>

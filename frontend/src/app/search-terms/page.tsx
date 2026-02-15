@@ -4,6 +4,9 @@ import { useEffect, useState, useMemo } from "react";
 import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency, fmtNumber, fmtPercent } from "@/lib/api";
 import { DataTable, Column } from "@/components/data-table";
+import { PageHeader } from "@/components/page-header";
+import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { ErrorState } from "@/components/error-state";
 
 const ACOS_TARGET = 25;
 
@@ -35,6 +38,7 @@ export default function SearchTermsPage() {
   const f = useFilters();
   const [data, setData] = useState<SearchTerm[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState("spend");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [minClicks, setMinClicks] = useState(0);
@@ -47,9 +51,10 @@ export default function SearchTermsPage() {
       min_clicks: String(minClicks),
     });
     if (f.portfolio !== "All") params.set("portfolio", f.portfolio);
+    setError(null);
     fetchApi<SearchTerm[]>(`/api/v1/search-terms?${params}`)
       .then(setData)
-      .catch(() => setData([]))
+      .catch((err) => { setData([]); setError(err?.message || "Failed to load search terms"); })
       .finally(() => setLoading(false));
   }, [f.startDate, f.endDate, f.portfolio, minClicks]);
 
@@ -116,9 +121,27 @@ export default function SearchTermsPage() {
     },
   ];
 
+  const reload = () => {
+    setLoading(true);
+    setError(null);
+    const params = new URLSearchParams({ start_date: f.startDate, end_date: f.endDate, min_clicks: String(minClicks) });
+    if (f.portfolio !== "All") params.set("portfolio", f.portfolio);
+    fetchApi<SearchTerm[]>(`/api/v1/search-terms?${params}`)
+      .then(setData)
+      .catch((err) => { setData([]); setError(err?.message || "Failed to load search terms"); })
+      .finally(() => setLoading(false));
+  };
+
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">Search Terms</h1>
+    <div className="space-y-6">
+      <PageHeader
+        title="Search Terms"
+        subtitle="Analyze search term performance and find negative candidates"
+        breadcrumbs={[
+          { label: "Home", href: "/" },
+          { label: "Search Terms" },
+        ]}
+      />
 
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2">
@@ -137,8 +160,11 @@ export default function SearchTermsPage() {
       </div>
 
       {loading ? (
-        <div className="h-96 bg-white/[0.03] rounded-xl animate-pulse" />
+        <LoadingSkeleton variant="table-row" count={8} />
+      ) : error ? (
+        <ErrorState message={error} onRetry={reload} />
       ) : (
+        <div className="bg-[rgba(255,255,255,0.04)] border border-white/5 rounded-2xl overflow-hidden">
         <DataTable
           columns={columns}
           data={sorted}
@@ -157,6 +183,7 @@ export default function SearchTermsPage() {
             </div>
           )}
         />
+        </div>
       )}
     </div>
   );
