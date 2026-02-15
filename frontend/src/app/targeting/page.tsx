@@ -4,6 +4,8 @@ import { useEffect, useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency, fmtNumber, fmtPercent } from "@/lib/api";
+import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
+import { PageSkeleton } from "@/components/loading-skeleton";
 import { ChevronUp, ChevronDown } from "lucide-react";
 
 const ACOS_TARGET = 25;

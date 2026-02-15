@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency, fmtNumber, fmtPercent } from "@/lib/api";
+import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
+import { PageSkeleton } from "@/components/loading-skeleton";
 import { DataTable, Column } from "@/components/data-table";
 
 const ACOS_TARGET = 25;

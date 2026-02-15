@@ -3,6 +3,8 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency, fmtNumber } from "@/lib/api";
+import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
+import { PageSkeleton } from "@/components/loading-skeleton";
 import { Ban, Check, CheckCheck, AlertTriangle, ChevronDown, ChevronRight, ArrowUpDown } from "lucide-react";
 
 interface WaterfallSignal {
@@ -53,24 +55,28 @@ const SIGNAL_COLORS: Record<string, string> = {
   no_data: "bg-white/10",
 };
 
-export default function NegativesPage() {
+function NegativesContent() {
   const f = useFilters();
   const [data, setData] = useState<NegativeCandidate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [selectedForBulk, setSelectedForBulk] = useState<Set<string>>(new Set());
   const [sortBy, setSortBy] = useState<SortOption>("spend");
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
 
-  useEffect(() => {
+  const loadData = useCallback(() => {
     setLoading(true);
+    setError(null);
     const params = new URLSearchParams({ sort_by: sortBy });
     if (f.portfolio !== "All") params.set("portfolio", f.portfolio);
     fetchApi<NegativeCandidate[]>(`/api/v1/negatives?${params}`)
       .then(setData)
-      .catch(() => setData([]))
+      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load negatives"))
       .finally(() => setLoading(false));
   }, [f.portfolio, sortBy]);
+
+  useEffect(() => { loadData(); }, [loadData]);
 
   // Group by product family
   const grouped = useMemo(() => {
@@ -201,11 +207,9 @@ export default function NegativesPage() {
       </div>
 
       {loading ? (
-        <div className="space-y-3">
-          {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-24 bg-white/[0.03] rounded-2xl animate-pulse" />
-          ))}
-        </div>
+        <PageSkeleton />
+      ) : error ? (
+        <ErrorState message={error} onRetry={loadData} />
       ) : data.length === 0 ? (
         <div className="text-center py-24 text-white/20">
           <Ban className="w-12 h-12 mx-auto mb-4 text-white/10" />
@@ -338,5 +342,13 @@ export default function NegativesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function NegativesPage() {
+  return (
+    <ErrorBoundary>
+      <NegativesContent />
+    </ErrorBoundary>
   );
 }

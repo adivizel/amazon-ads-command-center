@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { fetchApi, fmtCurrency, fmtNumber, cpaColorClass } from "@/lib/api";
 import { AlertTriangle, TrendingUp, TrendingDown, ChevronRight } from "lucide-react";
@@ -8,6 +8,8 @@ import { MorningBrief } from "@/components/morning-brief";
 import { AnomalyAlerts } from "@/components/anomaly-alerts";
 import { BudgetPacing } from "@/components/budget-pacing";
 import { PerformanceChart } from "@/components/performance-chart";
+import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
+import { PageSkeleton } from "@/components/loading-skeleton";
 
 interface Product {
   name: string;
@@ -53,42 +55,27 @@ function healthDot(health: string) {
   );
 }
 
-export default function PortfolioPage() {
+function PortfolioContent() {
   const [data, setData] = useState<PortfolioData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [granularity, setGranularity] = useState<"daily" | "weekly">("daily");
 
-  useEffect(() => {
+  const loadData = useCallback(() => {
     setData(null);
+    setError(null);
     fetchApi<PortfolioData>(`/api/portfolio?granularity=${granularity}`)
       .then(setData)
-      .catch((e) => setError(e.message));
+      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load portfolio"));
   }, [granularity]);
 
+  useEffect(() => { loadData(); }, [loadData]);
+
   if (error) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-red-400 text-sm">Failed to load portfolio: {error}</div>
-      </div>
-    );
+    return <ErrorState message={error} onRetry={loadData} />;
   }
 
   if (!data) {
-    return (
-      <div className="space-y-6">
-        <div className="h-8 w-64 bg-secondary rounded animate-pulse" />
-        <div className="grid grid-cols-5 gap-3">
-          {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-24 bg-secondary rounded-lg animate-pulse" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="h-40 bg-secondary rounded-lg animate-pulse" />
-          ))}
-        </div>
-      </div>
-    );
+    return <PageSkeleton />;
   }
 
   const { kpis, products } = data;
@@ -292,5 +279,14 @@ export default function PortfolioPage() {
         )}
       </div>
     </div>
+  );
+}
+
+
+export default function PortfolioPage() {
+  return (
+    <ErrorBoundary>
+      <PortfolioContent />
+    </ErrorBoundary>
   );
 }

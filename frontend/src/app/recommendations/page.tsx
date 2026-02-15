@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency } from "@/lib/api";
 import { Waterfall } from "@/components/waterfall";
 import type { WaterfallAgreement as WaterfallAgreementV2 } from "@/components/waterfall";
+import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
+import { PageSkeleton } from "@/components/loading-skeleton";
+import type { Recommendation, WaterfallAgreement } from "@/lib/types";
 import {
   ArrowRight,
   TrendingDown,
@@ -18,54 +21,6 @@ import {
   CheckCircle,
   ChevronDown,
 } from "lucide-react";
-
-/* ── Types matching v2 API ─────────────────────────────────── */
-
-interface WaterfallSignalItem {
-  key: string;
-  label: string;
-  signal: "efficient" | "overspend" | "no_data" | "no_conv";
-  spend: number;
-  orders: number;
-}
-
-interface WaterfallAgreement {
-  signals?: WaterfallSignalItem[];
-  agreeing: number;
-  total: number;
-  dominant?: string;
-  layers?: string[];
-}
-
-interface Recommendation {
-  id: string;
-  keyword: string;
-  campaign: string;
-  campaign_type: string;
-  product_family: string;
-  ad_group: string;
-  action: string; // BID_DOWN | BID_UP | BID_UP_NEW | NEGATIVE_CANDIDATE | BUDGET_INCREASE | BUDGET_DECREASE | MANUAL_REVIEW | STABLE
-  severity: string;
-  reason: string;
-  confidence_score: number;
-  confidence_level: string; // low | medium | high
-  time_layer: string;
-  is_learning: boolean;
-  waterfall_agreement: WaterfallAgreement;
-  current_bid: number;
-  recommended_bid: number | null;
-  bid_change: number | null;
-  spend_1d: number;
-  orders_1d: number;
-  spend_7d: number;
-  orders_7d: number;
-  spend_30d: number;
-  orders_30d: number;
-  cpa_7d: number | null;
-  cpa_30d: number | null;
-  cpa_lifetime: number | null;
-  is_protected: boolean;
-}
 
 /* ── Action type config ────────────────────────────────────── */
 
@@ -150,25 +105,29 @@ function WaterfallDots({ agreement }: { agreement: WaterfallAgreement }) {
 
 /* ── Main page ─────────────────────────────────────────────── */
 
-export default function RecommendationsPage() {
+function RecommendationsContent() {
   const f = useFilters();
   const [data, setData] = useState<Recommendation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [actionFilter, setActionFilter] = useState("All");
   const [approved, setApproved] = useState<Set<string>>(new Set());
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [selectedForBulk, setSelectedForBulk] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  useEffect(() => {
+  const loadData = useCallback(() => {
     setLoading(true);
+    setError(null);
     const params = new URLSearchParams();
     if (f.portfolio !== "All") params.set("portfolio", f.portfolio);
     fetchApi<Recommendation[]>(`/api/v1/recommendations?${params}`)
       .then(setData)
-      .catch(() => setData([]))
+      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load recommendations"))
       .finally(() => setLoading(false));
   }, [f.portfolio]);
+
+  useEffect(() => { loadData(); }, [loadData]);
 
   // Client-side filter for "Learning" (is_learning) and action types
   const filtered = data
@@ -290,11 +249,9 @@ export default function RecommendationsPage() {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="h-72 bg-white/[0.03] rounded-2xl animate-pulse" />
-          ))}
-        </div>
+        <PageSkeleton />
+      ) : error ? (
+        <ErrorState message={error} onRetry={loadData} />
       ) : filtered.length === 0 ? (
         <div className="text-center py-24 text-white/20">
           <p className="text-lg mb-2">No recommendations found</p>
@@ -443,5 +400,13 @@ export default function RecommendationsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function RecommendationsPage() {
+  return (
+    <ErrorBoundary>
+      <RecommendationsContent />
+    </ErrorBoundary>
   );
 }

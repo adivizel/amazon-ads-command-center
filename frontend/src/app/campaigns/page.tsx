@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState, useMemo, Suspense } from "react";
+import { useEffect, useState, useMemo, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency, fmtNumber, fmtPercent, fmtRoas } from "@/lib/api";
 import { DataTable, Column } from "@/components/data-table";
 import { Breadcrumb } from "@/components/breadcrumb";
+import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
+import { PageSkeleton } from "@/components/loading-skeleton";
 
 interface Campaign {
   campaign_id: string;
@@ -43,6 +45,7 @@ function CampaignsInner() {
   const f = useFilters();
   const [data, setData] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState("spend");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [typeFilter, setTypeFilter] = useState("All");
@@ -69,9 +72,10 @@ function CampaignsInner() {
       sort_dir: sortDir,
     });
     if (f.portfolio !== "All") params.set("portfolio", f.portfolio);
+    setError(null);
     fetchApi<Campaign[]>(`/api/v1/campaigns?${params}`)
       .then(setData)
-      .catch(() => setData([]))
+      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load campaigns"))
       .finally(() => setLoading(false));
   }, [f.startDate, f.endDate, f.portfolio, sortKey, sortDir]);
 
@@ -241,7 +245,9 @@ function CampaignsInner() {
       </div>
 
       {loading ? (
-        <div className="h-96 bg-white/[0.03] rounded-2xl animate-pulse" />
+        <PageSkeleton />
+      ) : error ? (
+        <ErrorState message={error} onRetry={() => window.location.reload()} />
       ) : (
         <DataTable
           columns={columns}
@@ -258,5 +264,5 @@ function CampaignsInner() {
 }
 
 export default function CampaignsPage() {
-  return <Suspense fallback={<div className="h-96 bg-white/[0.03] rounded-2xl animate-pulse" />}><CampaignsInner /></Suspense>;
+  return <ErrorBoundary><Suspense fallback={<PageSkeleton />}><CampaignsInner /></Suspense></ErrorBoundary>;
 }

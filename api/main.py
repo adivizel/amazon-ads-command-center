@@ -3,12 +3,14 @@ Amazon Ads Command Center — FastAPI Backend
 """
 
 import json
+import math
 import numpy as np
+import pandas as pd
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import Optional
 
 from . import data_service
@@ -19,14 +21,48 @@ class NumpyEncoder(json.JSONEncoder):
         if isinstance(obj, (np.integer,)):
             return int(obj)
         if isinstance(obj, (np.floating,)):
+            if np.isnan(obj) or np.isinf(obj):
+                return None
             return float(obj)
         if isinstance(obj, np.ndarray):
             return obj.tolist()
+        if isinstance(obj, (np.bool_,)):
+            return bool(obj)
+        if isinstance(obj, np.datetime64):
+            if np.isnat(obj):
+                return None
+            return str(obj)
+        if isinstance(obj, pd.Timestamp):
+            if pd.isna(obj):
+                return None
+            return obj.isoformat()
+        if isinstance(obj, type(pd.NaT)):
+            return None
+        if isinstance(obj, type(pd.NA)):
+            return None
+        try:
+            if pd.isna(obj):
+                return None
+        except (TypeError, ValueError):
+            pass
         return super().default(obj)
 
 
+def _sanitize(obj):
+    """Recursively replace NaN/Inf with None in parsed JSON-like structures."""
+    if isinstance(obj, float):
+        if math.isnan(obj) or math.isinf(obj):
+            return None
+    if isinstance(obj, dict):
+        return {k: _sanitize(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sanitize(v) for v in obj]
+    return obj
+
+
 def _json_response(data):
-    return JSONResponse(content=json.loads(json.dumps(data, cls=NumpyEncoder)))
+    parsed = json.loads(json.dumps(data, cls=NumpyEncoder, allow_nan=True))
+    return JSONResponse(content=_sanitize(parsed))
 
 
 app = FastAPI(title="Command Center API")
@@ -200,11 +236,23 @@ class DecisionCreate(BaseModel):
     recommendation_id: str
     decision: str  # 'approved' | 'dismissed'
 
+    @field_validator("recommendation_id")
+    @classmethod
+    def recommendation_id_not_empty(cls, v: str) -> str:
+        if not v or not v.strip():
+            raise ValueError("recommendation_id must not be empty")
+        return v.strip()
+
+    @field_validator("decision")
+    @classmethod
+    def decision_valid(cls, v: str) -> str:
+        if v not in ("approved", "dismissed"):
+            raise ValueError("decision must be 'approved' or 'dismissed'")
+        return v
+
 
 @app.post("/api/v1/decisions")
 def create_decision(body: DecisionCreate):
-    if body.decision not in ("approved", "dismissed"):
-        raise HTTPException(400, "decision must be 'approved' or 'dismissed'")
     result = data_service.create_decision(body.recommendation_id, body.decision)
     return _json_response(result)
 

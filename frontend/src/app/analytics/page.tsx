@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { fetchApi, fmtCurrency } from '@/lib/api';
+import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
+import { PageSkeleton } from "@/components/loading-skeleton";
 import {
   ResponsiveContainer,
   AreaChart,

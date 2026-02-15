@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
+import { fetchApi } from "@/lib/api";
+import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
+import { PageSkeleton } from "@/components/loading-skeleton";
 import { Sprout, Search, ShieldAlert } from "lucide-react";
-
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 interface HarvestCandidate {
   search_term: string;
@@ -31,23 +32,29 @@ interface CompetitorTerm {
   competitive_pressure: string;
 }
 
-export default function HarvestPage() {
+function HarvestContent() {
   const [candidates, setCandidates] = useState<HarvestCandidate[]>([]);
   const [competitors, setCompetitors] = useState<CompetitorTerm[]>([]);
   const [tab, setTab] = useState<"harvest" | "competitor">("harvest");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadData = useCallback(() => {
+    setLoading(true);
+    setError(null);
     Promise.all([
-      fetch(`${API}/api/v1/harvest-candidates`).then((r) => r.json()),
-      fetch(`${API}/api/v1/competitor-terms`).then((r) => r.json()),
+      fetchApi<HarvestCandidate[]>("/api/v1/harvest-candidates"),
+      fetchApi<CompetitorTerm[]>("/api/v1/competitor-terms"),
     ])
       .then(([h, c]) => {
         setCandidates(h);
         setCompetitors(c);
       })
+      .catch((e) => setError(e instanceof Error ? e.message : "Failed to load data"))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => { loadData(); }, [loadData]);
 
   const fmt = (n: number) => `$${n.toFixed(2)}`;
 
@@ -63,7 +70,6 @@ export default function HarvestPage() {
         </p>
       </div>
 
-      {/* Tab Toggle */}
       <div className="flex gap-2">
         <button
           onClick={() => setTab("harvest")}
@@ -90,7 +96,9 @@ export default function HarvestPage() {
       </div>
 
       {loading ? (
-        <div className="text-muted-foreground text-center py-12">Loading…</div>
+        <PageSkeleton />
+      ) : error ? (
+        <ErrorState message={error} onRetry={loadData} />
       ) : tab === "harvest" ? (
         <div className="bg-white/[0.03] border border-white/10 rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
@@ -109,10 +117,7 @@ export default function HarvestPage() {
               </thead>
               <tbody>
                 {candidates.map((c, i) => (
-                  <tr
-                    key={`${c.search_term}-${c.campaign}-${i}`}
-                    className="border-b border-white/5 hover:bg-white/[0.02] transition-colors"
-                  >
+                  <tr key={`${c.search_term}-${c.campaign}-${i}`} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
                     <td className="px-4 py-3 text-foreground font-medium">{c.search_term}</td>
                     <td className="px-4 py-3 text-muted-foreground text-xs">{c.campaign}</td>
                     <td className="px-4 py-3 text-right text-foreground">{c.orders}</td>
@@ -128,11 +133,7 @@ export default function HarvestPage() {
                   </tr>
                 ))}
                 {candidates.length === 0 && (
-                  <tr>
-                    <td colSpan={8} className="text-center text-muted-foreground py-8">
-                      No harvest candidates found
-                    </td>
-                  </tr>
+                  <tr><td colSpan={8} className="text-center text-muted-foreground py-8">No harvest candidates found</td></tr>
                 )}
               </tbody>
             </table>
@@ -154,36 +155,21 @@ export default function HarvestPage() {
               </thead>
               <tbody>
                 {competitors.map((c, i) => (
-                  <tr
-                    key={`${c.search_term}-${c.campaign}-${i}`}
-                    className="border-b border-white/5 hover:bg-white/[0.02] transition-colors"
-                  >
+                  <tr key={`${c.search_term}-${c.campaign}-${i}`} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
                     <td className="px-4 py-3 text-foreground font-medium">{c.search_term}</td>
                     <td className="px-4 py-3 text-muted-foreground text-xs">{c.campaign}</td>
-                    <td className="px-4 py-3 text-right text-foreground">
-                      {c.impressions.toLocaleString()}
-                    </td>
+                    <td className="px-4 py-3 text-right text-foreground">{c.impressions.toLocaleString()}</td>
                     <td className="px-4 py-3 text-right text-foreground">{c.ctr}%</td>
                     <td className="px-4 py-3 text-right text-muted-foreground">{fmt(c.spend)}</td>
                     <td className="px-4 py-3 text-center">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                          c.competitive_pressure === "high"
-                            ? "bg-red-500/20 text-red-400"
-                            : "bg-orange-500/20 text-orange-400"
-                        }`}
-                      >
-                        {c.competitive_pressure}
-                      </span>
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                        c.competitive_pressure === "high" ? "bg-red-500/20 text-red-400" : "bg-orange-500/20 text-orange-400"
+                      }`}>{c.competitive_pressure}</span>
                     </td>
                   </tr>
                 ))}
                 {competitors.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="text-center text-muted-foreground py-8">
-                      No competitor terms found
-                    </td>
-                  </tr>
+                  <tr><td colSpan={6} className="text-center text-muted-foreground py-8">No competitor terms found</td></tr>
                 )}
               </tbody>
             </table>
@@ -191,5 +177,13 @@ export default function HarvestPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function HarvestPage() {
+  return (
+    <ErrorBoundary>
+      <HarvestContent />
+    </ErrorBoundary>
   );
 }

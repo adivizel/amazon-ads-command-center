@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { fetchApi } from "@/lib/api";
+import { ErrorBoundary, ErrorState } from "@/components/error-boundary";
+import { PageSkeleton } from "@/components/loading-skeleton";
 import { ClipboardList, Undo2, Check, X, Filter } from "lucide-react";
 
 interface Decision {
@@ -35,22 +37,25 @@ const actionLabels: Record<string, string> = {
 
 type FilterType = "all" | "approved" | "dismissed";
 
-export default function DecisionLogPage() {
+function DecisionLogContent() {
   const [data, setData] = useState<Decision[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterType>("all");
   const [undoing, setUndoing] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
+    setError(null);
     const params = new URLSearchParams({ filter });
     fetchApi<DecisionsResponse>(`/api/v1/decisions?${params}`)
       .then((res) => {
         setData(res.decisions);
         setTotal(res.total);
       })
-      .catch(() => {
+      .catch((e) => {
+        setError(e instanceof Error ? e.message : "Failed to load decisions");
         setData([]);
         setTotal(0);
       })
@@ -115,11 +120,9 @@ export default function DecisionLogPage() {
 
       {/* Table */}
       {loading ? (
-        <div className="space-y-3">
-          {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-16 bg-white/[0.03] rounded-2xl animate-pulse" />
-          ))}
-        </div>
+        <PageSkeleton />
+      ) : error ? (
+        <ErrorState message={error} onRetry={load} />
       ) : data.length === 0 ? (
         <div className="text-center py-24 text-white/20">
           <ClipboardList className="w-12 h-12 mx-auto mb-4 opacity-30" />
@@ -205,5 +208,13 @@ export default function DecisionLogPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function DecisionLogPage() {
+  return (
+    <ErrorBoundary>
+      <DecisionLogContent />
+    </ErrorBoundary>
   );
 }
