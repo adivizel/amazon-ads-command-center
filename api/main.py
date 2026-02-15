@@ -158,3 +158,30 @@ def delete_view(view_id: str):
     if not data_service.delete_view(view_id):
         raise HTTPException(404, f"View '{view_id}' not found")
     return {"ok": True}
+
+
+# ── 7. Decision Log ──────────────────────────────────────────
+
+class DecisionCreate(BaseModel):
+    recommendation_id: str
+    decision: str  # 'approved' | 'dismissed'
+
+
+@app.post("/api/v1/decisions")
+def create_decision(body: DecisionCreate):
+    if body.decision not in ("approved", "dismissed"):
+        raise HTTPException(400, "decision must be 'approved' or 'dismissed'")
+    result = data_service.create_decision(body.recommendation_id, body.decision)
+    return _json(result)
+
+
+@app.get("/api/v1/decisions")
+def list_decisions(page: int = 1, page_size: int = 50):
+    return _json(data_service.get_decisions(page, page_size))
+
+
+@app.delete("/api/v1/decisions/{decision_id}")
+def delete_decision(decision_id: str):
+    if not data_service.delete_decision(decision_id):
+        raise HTTPException(404, f"Decision '{decision_id}' not found")
+    return {"ok": True}
