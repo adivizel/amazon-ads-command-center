@@ -98,3 +98,33 @@ Started: 2026-02-15
 - Files changed: api/main.py, api/data_service.py, frontend/src/app/decision-log/page.tsx, frontend/src/app/recommendations/page.tsx, frontend/src/components/sidebar.tsx, tests/test_decisions.py
 - **Learnings:** Decision backend from US-002 was overwritten by subsequent commits; _ensure() was renamed to _ensure_cache() in data_service.py
 ---
+
+## 2026-02-15 17:37 - US-014: Build Anomaly Alerts and Budget Pacing UI components
+- Created frontend/src/components/anomaly-alerts.tsx — dismissible alert stack with color-coded severity (red=critical/high, amber=warning/medium), type icons, campaign name, change percentage
+- Created frontend/src/components/budget-pacing.tsx — horizontal progress bars showing projected vs daily budget, sorted by concern level, color-coded (green=on track, amber=warning, red=over/under budget)
+- Added both components to Portfolio Overview page (page.tsx) below Morning Brief in a 2-column grid
+- Set up Jest testing infrastructure (jest.config.js, jest.setup.ts with @testing-library/jest-dom)
+- Files changed: frontend/src/components/anomaly-alerts.tsx, frontend/src/components/budget-pacing.tsx, frontend/src/app/page.tsx, frontend/jest.config.js, frontend/jest.setup.ts
+- Tests: 8 tests across 2 test files (anomaly-alerts.test.tsx, budget-pacing.test.tsx)
+- **Learnings:** Jest config option for post-framework setup is `setupFilesAfterEnv` (not setupFilesAfterSetup); needed to install jest, @testing-library/react, @testing-library/jest-dom, ts-jest, jest-environment-jsdom
+---
+
+## 2026-02-15 17:47 - US-015: Add Search Term Harvesting and Competitor Intelligence
+- Added GET /api/v1/harvest-candidates — finds converting search terms (orders>=2, good CPA) from broad/auto not yet exact-targeted
+- Added GET /api/v1/competitor-terms — high impression, low CTR terms suggesting competitor presence
+- Created frontend/src/app/harvest/page.tsx with tabs for harvest candidates and competitor terms
+- Added Harvest to sidebar navigation with Sprout icon
+- Files changed: api/data_service.py, api/main.py, frontend/src/app/harvest/page.tsx, frontend/src/components/sidebar.tsx, tests/test_harvest.py
+- **Learnings:** pandas groupby + filter pattern works well for search term analysis
+---
+
+## 2026-02-15 17:57 - US-016: Add Performance Trends charts with Recharts
+- Created frontend/src/components/performance-chart.tsx with Recharts ComposedChart
+- Dual-axis: Sales + Spend (area, left axis), ACoS (dashed line, right axis)
+- Fetches from /api/analytics endpoint, supports weekly aggregation client-side
+- Dark theme: gradient fills, dark grid, styled tooltip with glassmorphism
+- Added to Portfolio Overview page below KPI strip
+- Respects granularity toggle (daily/weekly) from page state
+- Files changed: frontend/src/components/performance-chart.tsx, frontend/src/app/page.tsx
+- Tests: 6 tests in performance-chart.test.tsx (render, loading, weekly aggregation, portfolio param)
+---
