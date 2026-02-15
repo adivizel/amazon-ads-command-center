@@ -99,3 +99,26 @@
 - Tests: frontend/src/__tests__/button-interactions.test.ts (12 pass)
 - **Learnings:** Use __dirname not import.meta.dirname for tsx --test compatibility
 ---
+
+## 2026-02-15 22:30 - US-017: Responsive polish for cards and mobile layout
+- Fixed Dashboard KPI grids: grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6
+- Fixed Portfolios KPI grids: same responsive pattern
+- Fixed Campaigns/Campaign Detail grids: grid-cols-1 sm:grid-cols-2 lg:grid-cols-4
+- Added min-w-0 + overflow-x-hidden to main element to prevent horizontal overflow
+- Reduced mobile padding from p-6 to p-4 sm:p-6
+- Verified all tables already have overflow-x-auto wrappers
+- Verified sidebar responsive margins work (ml-0 md:ml-16 lg:ml-[260px])
+- Files: frontend/src/app/page.tsx, layout.tsx, campaigns/page.tsx, campaigns/[id]/page.tsx, portfolios/[family]/page.tsx
+- Tests: frontend/src/__tests__/responsive-layout.test.ts (17 pass)
+- **Learnings:** min-w-0 on flex children prevents content from forcing parent to expand
+---
+
+## 2026-02-15 22:38 - US-018: Final build verification and cleanup
+- npm run build: passes (0 errors, all 13 routes generated)
+- npx tsc --noEmit: passes (0 TypeScript errors)
+- All 219 tests pass across 38 suites (0 failures)
+- No unused imports or dead code found in modified files
+- No cleanup needed - previous stories left clean code
+- Files: no code changes needed
+- **Learnings:** All prior stories maintained clean code quality
+---
