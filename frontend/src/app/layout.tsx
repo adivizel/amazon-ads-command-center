@@ -15,11 +15,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className={`${inter.variable} font-sans antialiased bg-[#0a0a0f] text-white`}>
+      <body className={`${inter.variable} font-sans antialiased bg-[#08080d] text-white`}>
         <FiltersProvider>
           <div className="flex min-h-screen">
             <Sidebar />
-            <main className="flex-1 md:ml-16 lg:ml-[260px] p-6 pt-16 md:pt-6">
+            <main className="flex-1 ml-0 md:ml-16 lg:ml-[260px] p-6 pt-16 md:pt-6 transition-[margin] duration-300">
               <TopBar />
               {children}
             </main>
