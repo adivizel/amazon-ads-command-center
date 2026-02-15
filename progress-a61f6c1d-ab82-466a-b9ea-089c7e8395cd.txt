@@ -40,3 +40,29 @@ Started: 2026-02-15
 - Build passes, typecheck passes, 6 tests pass
 - **Learnings:** Source-based tests need to match actual source syntax (e.g., `id: "problem"` not `data-phase="problem"`)
 ---
+
+## 2026-02-15 14:02 - US-008: FAQ section
+- Implemented FAQSection with 6 FAQs (sizing, materials, guarantee, FSA/HSA, shipping, usage)
+- Accordion behavior with single-open state, smooth max-height animation
+- Replaced placeholder FAQ component in page.tsx
+- Files changed: src/components/FAQSection.tsx, src/components/FAQSection.test.ts, src/app/page.tsx
+- Build passes, typecheck passes, 11 tests pass
+---
+
+## 2026-02-15 14:12 - US-009: Trust badges, guarantee, and footer sections
+- TrustBadges: 4 badges (FSA/HSA, Secure Checkout, Money-Back, Free Shipping) in responsive grid
+- Guarantee: 180-day guarantee with seal, bold headline, reassuring copy
+- Footer: 3-column layout with brand info, nav links (Privacy, Terms, Refund, Shipping), contact, disclaimer, copyright
+- All dark themed with brand colors, responsive mobile-first
+- Files: TrustBadges.tsx, Guarantee.tsx, Footer.tsx + 3 test files
+- 14 tests pass, build passes, typecheck passes
+---
+
+## 2026-02-15 14:32 - US-011: Sticky mobile CTA and final polish
+- Created StickyCTA.tsx: fixed bottom bar on mobile, hidden on md+, shows after scrolling past hero, links to #pricing
+- Added StickyCTA to page.tsx
+- Set up ESLint (eslint@8 + eslint-config-next@14 for Next 14 compat)
+- Build passes, typecheck passes, lint passes (1 warning about img), 7 tests pass
+- Files changed: StickyCTA.tsx, StickyCTA.test.ts, page.tsx, .eslintrc.json, package.json
+- **Learnings:** Next.js 14 requires ESLint 8, not 9. ESLint 9 breaks with useEslintrc errors.
+---
