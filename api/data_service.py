@@ -713,6 +713,136 @@ def reject_recommendation(rec_id: str, reason: str = "") -> Optional[dict]:
     return None
 
 
+def get_morning_brief() -> dict:
+    """Build morning brief summary with yesterday vs last week metrics, top recs, and alerts."""
+    _ensure_cache()
+    st_df = _cache["st_df"]
+    today = _cache["today"]
+    recs = _cache["recommendations"]
+    targets_raw = _cache["targets_raw"]
+
+    yesterday = today
+    day_before = today - timedelta(days=1)
+    week_ago_start = today - timedelta(days=7)
+    two_weeks_ago_start = today - timedelta(days=14)
+
+    # Yesterday metrics
+    y_df = st_df[st_df["date"] == yesterday]
+    y_spend = float(y_df["spend"].sum())
+    y_sales = float(y_df["sales"].sum())
+    y_orders = int(y_df["orders"].sum())
+    y_acos = round(y_spend / y_sales * 100, 2) if y_sales > 0 else 0.0
+    y_roas = round(y_sales / y_spend, 2) if y_spend > 0 else 0.0
+
+    # Day before (for overnight change)
+    db_df = st_df[st_df["date"] == day_before]
+    db_orders = int(db_df["orders"].sum())
+    db_spend = float(db_df["spend"].sum())
+
+    # Last 7 days
+    lw_df = st_df[(st_df["date"] > week_ago_start) & (st_df["date"] <= today)]
+    lw_spend = float(lw_df["spend"].sum())
+    lw_sales = float(lw_df["sales"].sum())
+    lw_orders = int(lw_df["orders"].sum())
+    lw_acos = round(lw_spend / lw_sales * 100, 2) if lw_sales > 0 else 0.0
+    lw_roas = round(lw_sales / lw_spend, 2) if lw_spend > 0 else 0.0
+
+    # Previous 7 days (for WoW)
+    pw_df = st_df[(st_df["date"] > two_weeks_ago_start) & (st_df["date"] <= week_ago_start)]
+    pw_spend = float(pw_df["spend"].sum())
+    pw_sales = float(pw_df["sales"].sum())
+    pw_orders = int(pw_df["orders"].sum())
+    pw_acos = round(pw_spend / pw_sales * 100, 2) if pw_sales > 0 else 0.0
+    pw_roas = round(pw_sales / pw_spend, 2) if pw_spend > 0 else 0.0
+
+    def _pct_change(current: float, previous: float) -> float:
+        if previous == 0:
+            return 0.0
+        return round((current - previous) / previous * 100, 1)
+
+    wow_change = {
+        "sales": _pct_change(lw_sales, pw_sales),
+        "spend": _pct_change(lw_spend, pw_spend),
+        "acos": _pct_change(lw_acos, pw_acos),
+        "orders": _pct_change(lw_orders, pw_orders),
+        "roas": _pct_change(lw_roas, pw_roas),
+    }
+
+    # Top recommendations (non-stable, sorted by confidence)
+    top_recs = []
+    for r in sorted(recs, key=lambda x: x.confidence_score if hasattr(x, "confidence_score") else 0, reverse=True):
+        if r.action == ActionType.STABLE:
+            continue
+        top_recs.append({
+            "id": getattr(r, "_id", ""),
+            "keyword": r.keyword,
+            "campaign": r.campaign,
+            "action": r.action.value,
+            "product_family": r.product_family,
+            "confidence": _confidence_level(r.confidence_score if hasattr(r, "confidence_score") else 0),
+        })
+        if len(top_recs) >= 5:
+            break
+
+    # Alerts: campaigns over CPA
+    pf_targets = targets_raw.get("product_families", {})
+    default_cpa = targets_raw.get("defaults", {}).get("target_cpa", 10.0)
+    campaigns_over_cpa = 0
+    camp_groups = y_df.groupby(["campaign_id", "product_family"]).agg(
+        spend=("spend", "sum"), orders=("orders", "sum")
+    ).reset_index()
+    for _, row in camp_groups.iterrows():
+        if row["orders"] > 0:
+            cpa = row["spend"] / row["orders"]
+            # Find target for this product family
+            target = default_cpa
+            for pf_name, pf_cfg in pf_targets.items():
+                if row["product_family"] in pf_name or pf_name in row["product_family"]:
+                    target = pf_cfg.get("target_cpa", default_cpa)
+                    break
+            if cpa > target:
+                campaigns_over_cpa += 1
+
+    # Negative candidates: spend > $7, 0 conversions, clicks > 4
+    neg_df = st_df.groupby("search_term").agg(
+        spend=("spend", "sum"), orders=("orders", "sum"), clicks=("clicks", "sum")
+    ).reset_index()
+    neg_candidates = int(((neg_df["spend"] > 7) & (neg_df["orders"] == 0) & (neg_df["clicks"] > 4)).sum())
+
+    # Top performing keywords
+    top_kw_df = y_df.groupby("keyword").agg(sales=("sales", "sum"), orders=("orders", "sum")).reset_index()
+    top_kw = top_kw_df.nlargest(5, "sales")[["keyword", "sales"]].to_dict(orient="records")
+
+    return {
+        "yesterday": {
+            "sales": y_sales,
+            "spend": y_spend,
+            "orders": y_orders,
+            "acos": y_acos,
+            "roas": y_roas,
+        },
+        "last_week": {
+            "sales": lw_sales,
+            "spend": lw_spend,
+            "orders": lw_orders,
+            "acos": lw_acos,
+            "roas": lw_roas,
+        },
+        "wow_change": wow_change,
+        "overnight_change": {
+            "orders_diff": y_orders - db_orders,
+            "spend_diff": round(y_spend - db_spend, 2),
+        },
+        "top_recommendations": top_recs,
+        "alerts": {
+            "campaigns_over_cpa": campaigns_over_cpa,
+            "negative_candidates_count": neg_candidates,
+            "top_performing_keywords": top_kw,
+        },
+        "acos_target": 25.0,  # overall default
+    }
+
+
 def get_recommendations(portfolio: Optional[str] = None, action_filter: Optional[str] = None) -> list:
     """Get all recommendations as dicts, optionally filtered by portfolio and action type."""
     _ensure_cache()

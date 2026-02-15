@@ -124,6 +124,15 @@ def reject_rec(rec_id: str, body: RecommendationAction = RecommendationAction())
     return result
 
 
+@app.get("/api/v1/morning-brief")
+def morning_brief():
+    """Morning brief summary with yesterday metrics, WoW changes, top recs, and alerts."""
+    try:
+        return _json_response(data_service.get_morning_brief())
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @app.get("/api/v1/recommendations")
 def list_recommendations(
     portfolio: str = Query(default="All"),

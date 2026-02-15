@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { fetchApi, fmtCurrency, fmtNumber, cpaColorClass } from "@/lib/api";
 import { AlertTriangle, TrendingUp, TrendingDown, ChevronRight } from "lucide-react";
+import { MorningBrief } from "@/components/morning-brief";
 
 interface Product {
   name: string;
@@ -108,6 +109,9 @@ export default function PortfolioPage() {
         <h1 className="text-2xl font-bold tracking-tight">Portfolio Overview</h1>
         <p className="text-muted-foreground text-sm">Real-time performance across all product families</p>
       </div>
+
+      {/* Morning Brief */}
+      <MorningBrief />
 
       {/* Alert Banner */}
       {kpis.critical_count > 0 && mostCritical && (
