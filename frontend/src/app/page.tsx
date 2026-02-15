@@ -7,6 +7,7 @@ import { AlertTriangle, TrendingUp, TrendingDown, ChevronRight } from "lucide-re
 import { MorningBrief } from "@/components/morning-brief";
 import { AnomalyAlerts } from "@/components/anomaly-alerts";
 import { BudgetPacing } from "@/components/budget-pacing";
+import { PerformanceChart } from "@/components/performance-chart";
 
 interface Product {
   name: string;
@@ -199,6 +200,9 @@ export default function PortfolioPage() {
           </div>
         ))}
       </div>
+
+      {/* Performance Trends Chart */}
+      <PerformanceChart granularity={granularity} />
 
       {/* Product Family Grid */}
       <div>
