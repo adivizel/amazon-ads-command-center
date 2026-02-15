@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency, fmtNumber, fmtPercent, fmtRoas } from "@/lib/api";
 import { DataTable, Column } from "@/components/data-table";
 
 interface Campaign {
-  id: string;
-  name: string;
-  type: string;
-  portfolio: string;
+  campaign_id: string;
+  campaign_name: string;
+  campaign_type: string;
+  product_family: string;
+  match_type: string;
   spend: number;
   clicks: number;
+  impressions: number;
   orders: number;
   sales: number;
   acos: number;
@@ -20,17 +22,19 @@ interface Campaign {
   ctr: number;
   cvr: number;
   cpc: number;
-  budget: number;
+  daily_budget: number;
   status: string;
-  orders_7d?: number;
 }
 
-const portfolios = ["All", "OKB", "2 Pack", "Elbow Brace", "Wrist Brace", "Eye Mask"];
 const campaignTypes = ["All", "SP", "SB", "SD"];
 const statuses = ["All", "Active", "Paused"];
 const ACOS_TARGET = 25;
 
-import { Suspense } from "react";
+const typeStyles: Record<string, string> = {
+  SP: "bg-blue-500/15 text-blue-400 border-blue-500/20",
+  SB: "bg-purple-500/15 text-purple-400 border-purple-500/20",
+  SD: "bg-amber-500/15 text-amber-400 border-amber-500/20",
+};
 
 function CampaignsInner() {
   const router = useRouter();
@@ -43,7 +47,6 @@ function CampaignsInner() {
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
 
-  // Sync portfolio from URL param
   const urlPortfolio = searchParams.get("portfolio");
   useEffect(() => {
     if (urlPortfolio && urlPortfolio !== f.portfolio) {
@@ -68,113 +71,142 @@ function CampaignsInner() {
 
   const filtered = useMemo(() => {
     let rows = data;
-    if (typeFilter !== "All") rows = rows.filter(r => r.type === typeFilter);
+    if (typeFilter !== "All") rows = rows.filter(r => r.campaign_type === typeFilter);
     if (statusFilter !== "All") rows = rows.filter(r => r.status?.toLowerCase() === statusFilter.toLowerCase());
     return rows;
   }, [data, typeFilter, statusFilter]);
 
   const columns: Column<Campaign>[] = [
     {
-      key: "name", label: "Campaign", sortable: true,
+      key: "campaign_name", label: "Campaign", sortable: true,
       render: (r) => (
         <div className="max-w-[280px]">
-          <span className="font-medium text-white text-xs truncate block">{r.name}</span>
+          <span className="font-medium text-white text-[13px] truncate block">{r.campaign_name}</span>
         </div>
       ),
     },
     {
-      key: "type", label: "Type", sortable: true,
+      key: "campaign_type", label: "Type", sortable: true,
       render: (r) => (
-        <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
-          r.type === "SP" ? "bg-blue-500/15 text-blue-400" :
-          r.type === "SB" ? "bg-purple-500/15 text-purple-400" :
-          "bg-amber-500/15 text-amber-400"
-        }`}>{r.type}</span>
+        <span className={`text-[10px] font-bold uppercase px-2 py-1 rounded-lg border ${typeStyles[r.campaign_type] || "bg-white/10 text-white/50 border-white/10"}`}>
+          {r.campaign_type}
+        </span>
       ),
     },
     {
-      key: "portfolio", label: "Portfolio", sortable: true,
-      render: (r) => <span className="text-white/50 text-xs">{r.portfolio}</span>,
+      key: "product_family", label: "Portfolio", sortable: true,
+      render: (r) => <span className="text-white/40 text-[13px]">{r.product_family}</span>,
     },
     {
       key: "spend", label: "Spend", sortable: true, align: "right",
-      render: (r) => <span className="tabular-nums">{fmtCurrency(r.spend)}</span>,
+      render: (r) => <span className="tabular-nums text-white/80">{fmtCurrency(r.spend)}</span>,
     },
     {
       key: "clicks", label: "Clicks", sortable: true, align: "right",
-      render: (r) => <span className="tabular-nums text-white/60">{fmtNumber(r.clicks)}</span>,
+      render: (r) => <span className="tabular-nums text-white/50">{fmtNumber(r.clicks)}</span>,
     },
     {
       key: "orders", label: "Orders", sortable: true, align: "right",
-      render: (r) => <span className="tabular-nums">{fmtNumber(r.orders)}</span>,
+      render: (r) => <span className="tabular-nums text-white/70">{fmtNumber(r.orders)}</span>,
     },
     {
       key: "sales", label: "Sales", sortable: true, align: "right",
-      render: (r) => <span className="tabular-nums">{fmtCurrency(r.sales)}</span>,
+      render: (r) => <span className="tabular-nums text-white/90 font-medium">{fmtCurrency(r.sales)}</span>,
     },
     {
       key: "acos", label: "ACoS", sortable: true, align: "right",
-      render: (r) => (
-        <span className={`tabular-nums px-2 py-0.5 rounded text-xs font-semibold ${
-          r.acos <= ACOS_TARGET ? "bg-emerald-500/15 text-emerald-400" : "bg-red-500/15 text-red-400"
-        }`}>{fmtPercent(r.acos)}</span>
-      ),
+      render: (r) => {
+        const isGood = r.acos <= ACOS_TARGET;
+        const isWarn = r.acos <= ACOS_TARGET * 1.2;
+        return (
+          <span className={`tabular-nums px-2.5 py-1 rounded-lg text-xs font-bold border ${
+            isGood ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/20" :
+            isWarn ? "bg-amber-500/15 text-amber-400 border-amber-500/20" :
+            "bg-red-500/15 text-red-400 border-red-500/20"
+          }`}>{fmtPercent(r.acos)}</span>
+        );
+      },
     },
     {
       key: "roas", label: "ROAS", sortable: true, align: "right",
-      render: (r) => <span className="tabular-nums">{fmtRoas(r.roas)}</span>,
+      render: (r) => <span className="tabular-nums text-white/60">{fmtRoas(r.roas)}</span>,
     },
     {
       key: "ctr", label: "CTR", sortable: true, align: "right", defaultHidden: true,
-      render: (r) => <span className="tabular-nums text-white/50">{fmtPercent(r.ctr)}</span>,
+      render: (r) => <span className="tabular-nums text-white/40">{fmtPercent(r.ctr)}</span>,
     },
     {
       key: "cvr", label: "CVR", sortable: true, align: "right", defaultHidden: true,
-      render: (r) => <span className="tabular-nums text-white/50">{fmtPercent(r.cvr)}</span>,
+      render: (r) => <span className="tabular-nums text-white/40">{fmtPercent(r.cvr)}</span>,
     },
     {
       key: "cpc", label: "CPC", sortable: true, align: "right", defaultHidden: true,
-      render: (r) => <span className="tabular-nums text-white/50">{fmtCurrency(r.cpc)}</span>,
+      render: (r) => <span className="tabular-nums text-white/40">{fmtCurrency(r.cpc)}</span>,
     },
     {
-      key: "budget", label: "Budget", sortable: true, align: "right",
-      render: (r) => <span className="tabular-nums text-white/40">{fmtCurrency(r.budget)}</span>,
+      key: "daily_budget", label: "Budget", sortable: true, align: "right",
+      render: (r) => <span className="tabular-nums text-white/30">{fmtCurrency(r.daily_budget)}</span>,
     },
     {
       key: "status", label: "Status", sortable: true,
       render: (r) => (
-        <span className={`text-[10px] font-medium uppercase ${
-          r.status?.toLowerCase() === "active" ? "text-emerald-400" : "text-white/30"
-        }`}>{r.status}</span>
+        <div className="flex items-center gap-1.5">
+          <span className={`w-1.5 h-1.5 rounded-full ${r.status?.toLowerCase() === "active" ? "bg-emerald-400" : "bg-white/20"}`} />
+          <span className={`text-[11px] font-medium ${r.status?.toLowerCase() === "active" ? "text-emerald-400/80" : "text-white/30"}`}>
+            {r.status}
+          </span>
+        </div>
       ),
     },
   ];
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">Campaigns</h1>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold tracking-tight">Campaigns</h1>
+      </div>
 
-      {/* Filters */}
+      {/* Filter Bar */}
       <div className="flex items-center gap-3">
-        <select
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-          className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white outline-none"
-        >
-          {campaignTypes.map(t => <option key={t} value={t} className="bg-[#0c0c14]">{t === "All" ? "All Types" : t}</option>)}
-        </select>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white outline-none"
-        >
-          {statuses.map(s => <option key={s} value={s} className="bg-[#0c0c14]">{s === "All" ? "All Statuses" : s}</option>)}
-        </select>
-        <span className="text-xs text-white/30">{filtered.length} campaigns</span>
+        <div className="flex items-center gap-1 bg-white/[0.03] rounded-xl p-1">
+          {campaignTypes.map(t => (
+            <button
+              key={t}
+              onClick={() => setTypeFilter(t)}
+              className={`px-3 py-1.5 text-[11px] font-medium rounded-lg transition-all duration-200 ${
+                typeFilter === t
+                  ? "bg-white/[0.08] text-white shadow-sm"
+                  : "text-white/40 hover:text-white/70 hover:bg-white/[0.04]"
+              }`}
+            >
+              {t === "All" ? "All Types" : t}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1 bg-white/[0.03] rounded-xl p-1">
+          {statuses.map(s => (
+            <button
+              key={s}
+              onClick={() => setStatusFilter(s)}
+              className={`px-3 py-1.5 text-[11px] font-medium rounded-lg transition-all duration-200 ${
+                statusFilter === s
+                  ? "bg-white/[0.08] text-white shadow-sm"
+                  : "text-white/40 hover:text-white/70 hover:bg-white/[0.04]"
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 px-3 py-1.5 bg-white/[0.04] border border-white/[0.08] rounded-xl">
+          <span className="text-[11px] text-white/30">Showing</span>
+          <span className="text-[11px] font-bold text-white/70 tabular-nums">{filtered.length}</span>
+          <span className="text-[11px] text-white/30">campaigns</span>
+        </div>
       </div>
 
       {loading ? (
-        <div className="h-96 bg-white/[0.03] rounded-xl animate-pulse" />
+        <div className="h-96 bg-white/[0.03] rounded-2xl animate-pulse" />
       ) : (
         <DataTable
           columns={columns}
@@ -182,9 +214,8 @@ function CampaignsInner() {
           sortKey={sortKey}
           sortDir={sortDir}
           onSort={(key, dir) => { setSortKey(key); setSortDir(dir); }}
-          onRowClick={(row) => router.push(`/targeting?campaign_id=${row.id}&portfolio=${encodeURIComponent(row.portfolio)}`)}
-          rowClassName={(r) => r.orders_7d === 0 ? "bg-red-500/[0.03]" : ""}
-          getRowKey={(r) => r.id}
+          onRowClick={(row) => router.push(`/targeting?campaign_id=${row.campaign_id}&portfolio=${encodeURIComponent(row.product_family)}`)}
+          getRowKey={(r) => r.campaign_id}
         />
       )}
     </div>
@@ -192,5 +223,5 @@ function CampaignsInner() {
 }
 
 export default function CampaignsPage() {
-  return <Suspense fallback={<div className="h-96 bg-white/[0.03] rounded-xl animate-pulse" />}><CampaignsInner /></Suspense>;
+  return <Suspense fallback={<div className="h-96 bg-white/[0.03] rounded-2xl animate-pulse" />}><CampaignsInner /></Suspense>;
 }

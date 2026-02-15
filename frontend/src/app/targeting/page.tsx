@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency, fmtNumber, fmtPercent } from "@/lib/api";
-import { ChevronUp, ChevronDown, Columns3 } from "lucide-react";
+import { ChevronUp, ChevronDown } from "lucide-react";
 
 const ACOS_TARGET = 25;
 
@@ -12,60 +12,69 @@ interface WaterfallPeriod {
   clicks: number;
   orders: number;
   spend: number;
+  sales: number;
   acos: number | null;
+  impressions: number;
 }
 
 interface TargetingRow {
-  id: string;
   keyword: string;
   match_type: string;
-  campaign: string;
-  campaign_id: string;
-  bid: number;
-  yesterday: WaterfallPeriod;
-  days_7: WaterfallPeriod;
-  days_30: WaterfallPeriod;
+  campaign_name: string;
+  product_family: string;
+  current_bid: number;
+  suggested_bid: number;
+  day1: WaterfallPeriod;
+  day7: WaterfallPeriod;
+  day30: WaterfallPeriod;
   lifetime: WaterfallPeriod;
-  recommendation?: {
-    type: string;
-    reason: string;
-    suggested_bid?: number;
-    impact?: string;
-  };
+  flag: string;
+  recommendation: string;
+  recommendation_reason: string;
 }
 
 function WaterfallCell({ period, label }: { period: WaterfallPeriod; label: string }) {
-  let bgClass = "bg-white/[0.03]";
+  // Determine severity color
+  let borderColor = "border-l-white/10";
+  let bgClass = "bg-white/[0.02]";
+  let acosColor = "text-white/40";
 
-  if (label === "yesterday" && period.clicks >= 2 && period.orders === 0) {
-    bgClass = "bg-red-500/15 border-red-500/20";
-  } else if (label === "days_7" && period.acos !== null && period.acos > ACOS_TARGET * 1.2) {
-    bgClass = "bg-orange-500/15 border-orange-500/20";
-  } else if (label === "days_30" && period.acos !== null && period.acos > ACOS_TARGET) {
-    bgClass = "bg-amber-500/15 border-amber-500/20";
-  } else if (period.acos !== null && period.acos < ACOS_TARGET && period.orders > 0) {
-    bgClass = "bg-emerald-500/10 border-emerald-500/20";
+  if (period.acos !== null && period.orders > 0) {
+    if (period.acos <= ACOS_TARGET * 0.8) {
+      borderColor = "border-l-emerald-500";
+      bgClass = "bg-emerald-500/[0.06]";
+      acosColor = "text-emerald-400";
+    } else if (period.acos <= ACOS_TARGET) {
+      borderColor = "border-l-emerald-500/60";
+      bgClass = "bg-emerald-500/[0.04]";
+      acosColor = "text-emerald-400/80";
+    } else if (period.acos <= ACOS_TARGET * 1.2) {
+      borderColor = "border-l-amber-500";
+      bgClass = "bg-amber-500/[0.06]";
+      acosColor = "text-amber-400";
+    } else {
+      borderColor = "border-l-red-500";
+      bgClass = "bg-red-500/[0.06]";
+      acosColor = "text-red-400";
+    }
+  } else if (label === "day1" && period.clicks >= 2 && period.orders === 0) {
+    borderColor = "border-l-red-500";
+    bgClass = "bg-red-500/[0.08]";
+  } else if (period.clicks > 0 && period.orders === 0) {
+    borderColor = "border-l-amber-500/50";
+    bgClass = "bg-amber-500/[0.04]";
   }
 
   return (
-    <div className={`rounded px-2 py-1.5 border border-transparent ${bgClass} text-[11px] tabular-nums min-w-[100px]`}>
-      <div className="flex justify-between">
-        <span className="text-white/40">Clicks</span>
-        <span className="text-white/70">{period.clicks}</span>
+    <div className={`rounded-lg border-l-[3px] ${borderColor} ${bgClass} px-2.5 py-2 text-[11px] tabular-nums min-w-[100px] space-y-0.5`}>
+      {/* ACoS prominent */}
+      <div className={`text-base font-bold ${acosColor}`}>
+        {period.acos !== null ? fmtPercent(period.acos) : "—"}
       </div>
-      <div className="flex justify-between">
-        <span className="text-white/40">Orders</span>
-        <span className="text-white/70">{period.orders}</span>
-      </div>
-      <div className="flex justify-between">
-        <span className="text-white/40">Spend</span>
-        <span className="text-white/70">{fmtCurrency(period.spend)}</span>
-      </div>
-      <div className="flex justify-between">
-        <span className="text-white/40">ACoS</span>
-        <span className={period.acos !== null ? (period.acos <= ACOS_TARGET ? "text-emerald-400" : "text-red-400") : "text-white/30"}>
-          {period.acos !== null ? fmtPercent(period.acos) : "—"}
-        </span>
+      <div className="flex items-center gap-3 text-[10px]">
+        <span className="text-white/30">{period.clicks}c</span>
+        <span className="text-white/30">{period.orders}o</span>
+        <span className="text-white/25">{fmtCurrency(period.spend)}</span>
       </div>
     </div>
   );
@@ -78,8 +87,6 @@ const recIcons: Record<string, string> = {
   add_negative: "🚫",
 };
 
-import { Suspense } from "react";
-
 function TargetingInner() {
   const searchParams = useSearchParams();
   const f = useFilters();
@@ -87,7 +94,7 @@ function TargetingInner() {
   const [loading, setLoading] = useState(true);
   const [sortKey, setSortKey] = useState("lifetime_spend");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [campaignFilter, setCampaignFilter] = useState(searchParams.get("campaign_id") || "All");
 
   useEffect(() => {
@@ -110,9 +117,8 @@ function TargetingInner() {
       .finally(() => setLoading(false));
   }, [f.startDate, f.endDate, f.portfolio, campaignFilter]);
 
-  // Get unique campaigns for filter
   const campaigns = useMemo(() => {
-    const set = new Set(data.map(d => d.campaign));
+    const set = new Set(data.map(d => d.campaign_name));
     return ["All", ...Array.from(set)];
   }, [data]);
 
@@ -127,150 +133,155 @@ function TargetingInner() {
       if (sortKey === "keyword") return sortDir === "asc" ? a.keyword.localeCompare(b.keyword) : b.keyword.localeCompare(a.keyword);
       if (sortKey === "lifetime_spend") { av = a.lifetime.spend; bv = b.lifetime.spend; }
       else if (sortKey === "lifetime_acos") { av = a.lifetime.acos ?? 999; bv = b.lifetime.acos ?? 999; }
-      else if (sortKey === "yesterday_clicks") { av = a.yesterday.clicks; bv = b.yesterday.clicks; }
-      else if (sortKey === "days_7_acos") { av = a.days_7.acos ?? 999; bv = b.days_7.acos ?? 999; }
+      else if (sortKey === "yesterday_clicks") { av = a.day1.clicks; bv = b.day1.clicks; }
+      else if (sortKey === "days_7_acos") { av = a.day7.acos ?? 999; bv = b.day7.acos ?? 999; }
       return sortDir === "asc" ? av - bv : bv - av;
     });
   }, [data, sortKey, sortDir]);
 
-  const SortHeader = ({ label, sortKeyName }: { label: string; sortKeyName: string }) => (
+  const SortHeader = ({ label, sortKeyName, className }: { label: string; sortKeyName: string; className?: string }) => (
     <th
-      className="px-2 py-2 text-[10px] font-medium text-white/30 uppercase tracking-wider cursor-pointer hover:text-white/60 select-none whitespace-nowrap"
+      className={`px-3 py-3 text-[10px] font-semibold text-white/25 uppercase tracking-wider cursor-pointer hover:text-white/50 select-none whitespace-nowrap transition-colors ${className || ""}`}
       onClick={() => handleSort(sortKeyName)}
     >
       <span className="inline-flex items-center gap-1">
         {label}
         {sortKey === sortKeyName && (
-          sortDir === "asc" ? <ChevronUp className="w-2.5 h-2.5" /> : <ChevronDown className="w-2.5 h-2.5" />
+          sortDir === "asc" ? <ChevronUp className="w-2.5 h-2.5 text-blue-400" /> : <ChevronDown className="w-2.5 h-2.5 text-blue-400" />
         )}
       </span>
     </th>
   );
 
+  const matchStyles: Record<string, string> = {
+    exact: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20",
+    phrase: "bg-blue-500/15 text-blue-400 border-blue-500/20",
+    broad: "bg-white/[0.06] text-white/40 border-white/[0.08]",
+  };
+
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">Targeting</h1>
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold tracking-tight">Targeting</h1>
 
       {/* Filters */}
       <div className="flex items-center gap-3">
         <select
           value={campaignFilter}
           onChange={(e) => setCampaignFilter(e.target.value)}
-          className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white outline-none max-w-[300px] truncate"
+          className="bg-white/[0.04] border border-white/[0.08] rounded-xl px-4 py-2 text-xs text-white outline-none max-w-[300px] truncate cursor-pointer hover:bg-white/[0.06] transition-colors"
         >
           {campaigns.map(c => (
             <option key={c} value={c} className="bg-[#0c0c14]">{c === "All" ? "All Campaigns" : c}</option>
           ))}
         </select>
-        <span className="text-xs text-white/30">{sorted.length} targets</span>
+        <div className="flex items-center gap-2 px-3 py-1.5 bg-white/[0.04] border border-white/[0.08] rounded-xl">
+          <span className="text-[11px] text-white/30">Showing</span>
+          <span className="text-[11px] font-bold text-white/70 tabular-nums">{sorted.length}</span>
+          <span className="text-[11px] text-white/30">targets</span>
+        </div>
       </div>
 
       {loading ? (
-        <div className="h-96 bg-white/[0.03] rounded-xl animate-pulse" />
+        <div className="h-96 bg-white/[0.03] rounded-2xl animate-pulse" />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-white/[0.06]">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-white/[0.03]">
-                <SortHeader label="Keyword" sortKeyName="keyword" />
-                <th className="px-2 py-2 text-[10px] font-medium text-white/30 uppercase tracking-wider text-left">Match</th>
-                <th className="px-2 py-2 text-[10px] font-medium text-white/30 uppercase tracking-wider text-left">Campaign</th>
-                <th className="px-2 py-2 text-[10px] font-medium text-white/30 uppercase tracking-wider text-center border-l border-white/[0.06]">
-                  <span className="text-red-400/60">Yesterday</span>
+        <div className="overflow-x-auto rounded-2xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)]">
+          <table className="w-full text-[13px]">
+            <thead className="sticky top-0 z-10 bg-[#0a0a12]">
+              <tr>
+                <SortHeader label="Keyword" sortKeyName="keyword" className="text-left" />
+                <th className="px-3 py-3 text-[10px] font-semibold text-white/25 uppercase tracking-wider text-left">Match</th>
+                <th className="px-3 py-3 text-[10px] font-semibold text-white/25 uppercase tracking-wider text-left">Campaign</th>
+                <th className="px-3 py-3 text-[10px] font-semibold text-white/25 uppercase tracking-wider text-center border-l border-white/[0.06]">
+                  <span className="text-red-400/50">Yesterday</span>
                 </th>
-                <th className="px-2 py-2 text-[10px] font-medium text-white/30 uppercase tracking-wider text-center border-l border-white/[0.06]">
-                  <span className="text-orange-400/60">7 Days</span>
+                <th className="px-3 py-3 text-[10px] font-semibold text-white/25 uppercase tracking-wider text-center border-l border-white/[0.06]">
+                  <span className="text-orange-400/50">7 Days</span>
                 </th>
-                <th className="px-2 py-2 text-[10px] font-medium text-white/30 uppercase tracking-wider text-center border-l border-white/[0.06]">
-                  <span className="text-amber-400/60">30 Days</span>
+                <th className="px-3 py-3 text-[10px] font-semibold text-white/25 uppercase tracking-wider text-center border-l border-white/[0.06]">
+                  <span className="text-amber-400/50">30 Days</span>
                 </th>
-                <th className="px-2 py-2 text-[10px] font-medium text-white/30 uppercase tracking-wider text-center border-l border-white/[0.06]">Lifetime</th>
-                <th className="px-2 py-2 text-[10px] font-medium text-white/30 uppercase tracking-wider text-center border-l border-white/[0.06]">Rec</th>
+                <th className="px-3 py-3 text-[10px] font-semibold text-white/25 uppercase tracking-wider text-center border-l border-white/[0.06]">Lifetime</th>
+                <th className="px-3 py-3 text-[10px] font-semibold text-white/25 uppercase tracking-wider text-center border-l border-white/[0.06]">Rec</th>
               </tr>
             </thead>
             <tbody>
               {sorted.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-white/20 text-sm">No targeting data found</td>
+                  <td colSpan={8} className="px-4 py-16 text-center text-white/20 text-sm">No targeting data found</td>
                 </tr>
-              ) : sorted.map((row) => (
+              ) : sorted.map((row, i) => {
+                const rowKey = `${row.keyword}::${row.campaign_name}`;
+                return (
                 <>
                   <tr
-                    key={row.id}
-                    className="border-t border-white/[0.04] hover:bg-white/[0.03] transition-colors cursor-pointer"
-                    onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}
+                    key={rowKey}
+                    className={`border-t border-white/[0.04] hover:bg-white/[0.04] transition-all duration-150 cursor-pointer ${i % 2 === 1 ? "bg-white/[0.01]" : ""}`}
+                    onClick={() => setExpandedKey(expandedKey === rowKey ? null : rowKey)}
                   >
-                    <td className="px-2 py-2">
-                      <span className="font-medium text-white text-xs">{row.keyword}</span>
+                    <td className="px-3 py-2.5">
+                      <span className="font-semibold text-white text-[13px]">{row.keyword}</span>
                     </td>
-                    <td className="px-2 py-2">
-                      <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
-                        row.match_type === "exact" ? "bg-emerald-500/15 text-emerald-400" :
-                        row.match_type === "phrase" ? "bg-blue-500/15 text-blue-400" :
-                        "bg-white/10 text-white/50"
-                      }`}>{row.match_type}</span>
+                    <td className="px-3 py-2.5">
+                      <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md border ${matchStyles[row.match_type] || matchStyles.broad}`}>
+                        {row.match_type}
+                      </span>
                     </td>
-                    <td className="px-2 py-2">
-                      <span className="text-white/40 text-[11px] max-w-[160px] truncate block">{row.campaign}</span>
+                    <td className="px-3 py-2.5">
+                      <span className="text-white/30 text-[11px] max-w-[160px] truncate block">{row.campaign_name}</span>
                     </td>
-                    <td className="px-2 py-1.5 border-l border-white/[0.06]">
-                      <WaterfallCell period={row.yesterday} label="yesterday" />
+                    <td className="px-2 py-2 border-l border-white/[0.06]">
+                      <WaterfallCell period={row.day1} label="day1" />
                     </td>
-                    <td className="px-2 py-1.5 border-l border-white/[0.06]">
-                      <WaterfallCell period={row.days_7} label="days_7" />
+                    <td className="px-2 py-2 border-l border-white/[0.06]">
+                      <WaterfallCell period={row.day7} label="day7" />
                     </td>
-                    <td className="px-2 py-1.5 border-l border-white/[0.06]">
-                      <WaterfallCell period={row.days_30} label="days_30" />
+                    <td className="px-2 py-2 border-l border-white/[0.06]">
+                      <WaterfallCell period={row.day30} label="day30" />
                     </td>
-                    <td className="px-2 py-1.5 border-l border-white/[0.06]">
+                    <td className="px-2 py-2 border-l border-white/[0.06]">
                       <WaterfallCell period={row.lifetime} label="lifetime" />
                     </td>
-                    <td className="px-2 py-2 text-center border-l border-white/[0.06]">
-                      {row.recommendation ? (
-                        <span className="text-lg" title={row.recommendation.type}>
-                          {recIcons[row.recommendation.type] || "💡"}
+                    <td className="px-3 py-2.5 text-center border-l border-white/[0.06]">
+                      {row.recommendation && row.recommendation !== "none" ? (
+                        <span className="text-lg" title={row.recommendation}>
+                          {recIcons[row.recommendation] || "💡"}
                         </span>
                       ) : (
                         <span className="text-white/10">—</span>
                       )}
                     </td>
                   </tr>
-                  {expandedId === row.id && row.recommendation && (
-                    <tr key={`${row.id}-exp`} className="bg-white/[0.02]">
-                      <td colSpan={8} className="px-4 py-4">
-                        <div className="max-w-2xl space-y-3">
-                          <h3 className="text-sm font-semibold text-white">Why this recommendation</h3>
-                          <p className="text-xs text-white/50">{row.recommendation.reason}</p>
-                          <div className="grid grid-cols-4 gap-3 text-xs">
-                            <div className="bg-white/[0.03] rounded-lg p-3">
-                              <span className="text-white/30 block mb-1">Current Bid</span>
-                              <span className="text-white font-semibold">{fmtCurrency(row.bid)}</span>
+                  {expandedKey === rowKey && row.recommendation && row.recommendation !== "none" && (
+                    <tr key={`${rowKey}-exp`} className="bg-white/[0.02]">
+                      <td colSpan={8} className="px-6 py-5">
+                        <div className="max-w-2xl space-y-4">
+                          <h3 className="text-sm font-bold text-white">Recommendation Details</h3>
+                          <p className="text-xs text-white/50 leading-relaxed">{row.recommendation_reason || row.recommendation}</p>
+                          <div className="grid grid-cols-2 gap-3 text-xs max-w-sm">
+                            <div className="bg-white/[0.04] border border-white/[0.08] rounded-xl p-4">
+                              <span className="text-white/25 text-[10px] uppercase tracking-wider block mb-1">Current Bid</span>
+                              <span className="text-white text-lg font-bold">{fmtCurrency(row.current_bid)}</span>
                             </div>
-                            {row.recommendation.suggested_bid !== undefined && (
-                              <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3">
-                                <span className="text-blue-400/60 block mb-1">Suggested Bid</span>
-                                <span className="text-blue-400 font-semibold">{fmtCurrency(row.recommendation.suggested_bid)}</span>
-                              </div>
-                            )}
-                            {row.recommendation.impact && (
-                              <div className="bg-white/[0.03] rounded-lg p-3 col-span-2">
-                                <span className="text-white/30 block mb-1">Estimated Impact</span>
-                                <span className="text-white/70">{row.recommendation.impact}</span>
+                            {row.suggested_bid !== undefined && (
+                              <div className="bg-blue-500/[0.08] border border-blue-500/20 rounded-xl p-4">
+                                <span className="text-blue-400/50 text-[10px] uppercase tracking-wider block mb-1">Suggested Bid</span>
+                                <span className="text-blue-400 text-lg font-bold">{fmtCurrency(row.suggested_bid)}</span>
                               </div>
                             )}
                           </div>
-                          <div className="grid grid-cols-4 gap-2 text-[11px]">
-                            {(["yesterday", "days_7", "days_30", "lifetime"] as const).map((period) => {
-                              const key = period === "yesterday" ? "yesterday" : period;
-                              const p = row[key as keyof TargetingRow] as WaterfallPeriod;
+                          <div className="grid grid-cols-4 gap-3 text-[11px]">
+                            {(["day1", "day7", "day30", "lifetime"] as const).map((period) => {
+                              const p = row[period];
                               return (
-                                <div key={period} className="bg-white/[0.02] rounded p-2">
-                                  <span className="text-white/30 block mb-1 capitalize">{period.replace("_", " ")}</span>
-                                  <div className="space-y-0.5">
-                                    <div className="flex justify-between"><span className="text-white/40">Clicks</span><span>{p.clicks}</span></div>
-                                    <div className="flex justify-between"><span className="text-white/40">Orders</span><span>{p.orders}</span></div>
-                                    <div className="flex justify-between"><span className="text-white/40">Spend</span><span>{fmtCurrency(p.spend)}</span></div>
-                                    <div className="flex justify-between"><span className="text-white/40">ACoS</span><span>{p.acos !== null ? fmtPercent(p.acos) : "—"}</span></div>
+                                <div key={period} className="bg-white/[0.03] border border-white/[0.06] rounded-xl p-3">
+                                  <span className="text-white/25 text-[10px] uppercase tracking-wider block mb-2">
+                                    {period === "day1" ? "Yesterday" : period === "day7" ? "7 Days" : period === "day30" ? "30 Days" : "Lifetime"}
+                                  </span>
+                                  <div className="space-y-1">
+                                    <div className="flex justify-between"><span className="text-white/30">Clicks</span><span className="text-white/60">{p.clicks}</span></div>
+                                    <div className="flex justify-between"><span className="text-white/30">Orders</span><span className="text-white/60">{p.orders}</span></div>
+                                    <div className="flex justify-between"><span className="text-white/30">Spend</span><span className="text-white/60">{fmtCurrency(p.spend)}</span></div>
+                                    <div className="flex justify-between"><span className="text-white/30">ACoS</span><span className={p.acos !== null ? (p.acos <= ACOS_TARGET ? "text-emerald-400" : "text-red-400") : "text-white/20"}>{p.acos !== null ? fmtPercent(p.acos) : "—"}</span></div>
                                   </div>
                                 </div>
                               );
@@ -281,7 +292,8 @@ function TargetingInner() {
                     </tr>
                   )}
                 </>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -291,5 +303,5 @@ function TargetingInner() {
 }
 
 export default function TargetingPage() {
-  return <Suspense fallback={<div className="h-96 bg-white/[0.03] rounded-xl animate-pulse" />}><TargetingInner /></Suspense>;
+  return <Suspense fallback={<div className="h-96 bg-white/[0.03] rounded-2xl animate-pulse" />}><TargetingInner /></Suspense>;
 }

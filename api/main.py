@@ -79,6 +79,7 @@ def portfolios_summary(
 @app.get("/api/v1/campaigns")
 def campaigns(
     portfolio: Optional[str] = None,
+    product_family: Optional[str] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     compare_start: Optional[str] = None,
@@ -86,7 +87,7 @@ def campaigns(
     sort_by: str = "spend",
     sort_dir: str = "desc",
 ):
-    return _json(data_service.get_campaigns(portfolio, start_date, end_date, compare_start, compare_end, sort_by, sort_dir))
+    return _json(data_service.get_campaigns(portfolio, start_date, end_date, compare_start, compare_end, sort_by, sort_dir, product_family=product_family))
 
 
 @app.get("/api/v1/campaigns/{campaign_id}/summary")
@@ -96,6 +97,31 @@ def campaign_summary(
     end_date: Optional[str] = None,
 ):
     result = data_service.get_campaign_summary(campaign_id, start_date, end_date)
+    if result is None:
+        raise HTTPException(404, f"Campaign '{campaign_id}' not found")
+    return _json(result)
+
+
+# ── 2b. Products (drill-down) ─────────────────────────────────
+
+@app.get("/api/v1/products")
+def products(
+    portfolio: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+):
+    return _json(data_service.get_products(portfolio, start_date, end_date))
+
+
+# ── 2c. Keywords (drill-down) ────────────────────────────────
+
+@app.get("/api/v1/campaigns/{campaign_id}/keywords")
+def campaign_keywords(
+    campaign_id: str,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+):
+    result = data_service.get_campaign_keywords(campaign_id, start_date, end_date)
     if result is None:
         raise HTTPException(404, f"Campaign '{campaign_id}' not found")
     return _json(result)

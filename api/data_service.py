@@ -177,7 +177,7 @@ def get_portfolios_summary(start_date, end_date, compare_start, compare_end, gra
 
 # ── Campaigns ────────────────────────────────────────────────
 
-def get_campaigns(portfolio, start_date, end_date, compare_start, compare_end, sort_by, sort_dir):
+def get_campaigns(portfolio, start_date, end_date, compare_start, compare_end, sort_by, sort_dir, product_family=None):
     _ensure()
     st = _cache["st"]
     camps = _cache["camps"]
@@ -191,6 +191,8 @@ def get_campaigns(portfolio, start_date, end_date, compare_start, compare_end, s
 
     if portfolio:
         camps = camps[camps["product_family"] == portfolio]
+    if product_family:
+        camps = camps[camps["product_family"] == product_family]
 
     results = []
     for _, c in camps.iterrows():
@@ -247,6 +249,80 @@ def get_campaign_summary(campaign_id, start_date, end_date):
         "daily_budget": float(camp["daily_budget"]),
         **metrics,
         "daily": daily,
+    }
+
+
+# ── Products (drill-down) ─────────────────────────────────────
+
+def get_products(portfolio=None, start_date=None, end_date=None):
+    """Return product families with aggregated metrics, optionally filtered by portfolio."""
+    _ensure()
+    st = _cache["st"]
+    sd, ed = _default_dates(start_date, end_date)
+    period = st[(st["date"] >= sd) & (st["date"] <= ed)]
+
+    # portfolio param filters by product_family (portfolio == product_family in this data model)
+    pf_names = list(_cache["targets"].keys())
+    if portfolio:
+        pf_names = [p for p in pf_names if p == portfolio]
+
+    results = []
+    for pf_name in pf_names:
+        pf_data = period[period["product_family"] == pf_name]
+        metrics = _agg(pf_data)
+        cpa = round(metrics["spend"] / metrics["orders"], 2) if metrics["orders"] > 0 else None
+        target = _cache["targets"].get(pf_name, {})
+        results.append({
+            "product_family": pf_name,
+            **metrics,
+            "cpa": cpa,
+            "target_cpa": target.get("target_cpa"),
+            "target_acos": target.get("target_acos"),
+        })
+
+    results.sort(key=lambda x: x.get("sales") or 0, reverse=True)
+    return results
+
+
+# ── Keywords (drill-down) ────────────────────────────────────
+
+def get_campaign_keywords(campaign_id, start_date=None, end_date=None):
+    """Return keyword-level metrics for a specific campaign."""
+    _ensure()
+    st = _cache["st"]
+    camps = _cache["camps"]
+
+    camp_row = camps[camps["campaign_id"] == campaign_id]
+    if camp_row.empty:
+        return None
+    camp = camp_row.iloc[0]
+    pf_name = camp["product_family"]
+
+    sd, ed = _default_dates(start_date, end_date)
+    cst = st[(st["campaign_id"] == campaign_id) & (st["date"] >= sd) & (st["date"] <= ed)]
+
+    groups = cst.groupby(["keyword", "match_type"])
+    results = []
+    for (kw, mt), grp in groups:
+        metrics = _agg(grp)
+        cpa = round(metrics["spend"] / metrics["orders"], 2) if metrics["orders"] > 0 else None
+        # Get latest bid
+        latest = grp.sort_values("date").iloc[-1]
+        results.append({
+            "keyword": kw,
+            "match_type": mt,
+            "bid": float(latest["bid"]) if "bid" in latest.index else None,
+            **metrics,
+            "cpa": cpa,
+            "target_cpa": _target_cpa(pf_name),
+        })
+
+    results.sort(key=lambda x: x.get("spend") or 0, reverse=True)
+    return {
+        "campaign_id": campaign_id,
+        "campaign_name": camp["campaign_name"],
+        "product_family": pf_name,
+        "keywords": results,
     }
 
 
