@@ -8,20 +8,39 @@ import FAQSection from "@/components/FAQSection";
 import TrustBadges from "@/components/TrustBadges";
 import Guarantee from "@/components/Guarantee";
 import Footer from "@/components/Footer";
+import ScrollAnimationWrapper from "@/components/ScrollAnimationWrapper";
 
 export default function Home() {
   return (
     <main>
       <Hero />
-      <SocialProof />
-      <PASSection />
-      <Features />
-      <BeforeAfter />
-      <PricingSection />
-      <FAQSection />
-      <TrustBadges />
-      <Guarantee />
-      <Footer />
+      <ScrollAnimationWrapper>
+        <SocialProof />
+      </ScrollAnimationWrapper>
+      <ScrollAnimationWrapper>
+        <PASSection />
+      </ScrollAnimationWrapper>
+      <ScrollAnimationWrapper>
+        <Features />
+      </ScrollAnimationWrapper>
+      <ScrollAnimationWrapper>
+        <BeforeAfter />
+      </ScrollAnimationWrapper>
+      <ScrollAnimationWrapper>
+        <PricingSection />
+      </ScrollAnimationWrapper>
+      <ScrollAnimationWrapper>
+        <FAQSection />
+      </ScrollAnimationWrapper>
+      <ScrollAnimationWrapper>
+        <TrustBadges />
+      </ScrollAnimationWrapper>
+      <ScrollAnimationWrapper>
+        <Guarantee />
+      </ScrollAnimationWrapper>
+      <ScrollAnimationWrapper>
+        <Footer />
+      </ScrollAnimationWrapper>
     </main>
   );
 }
