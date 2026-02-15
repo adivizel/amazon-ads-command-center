@@ -3,57 +3,123 @@
 import { useEffect, useState } from "react";
 import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency } from "@/lib/api";
-import { ArrowRight, TrendingDown, TrendingUp, Pause, Ban, Check, X, CheckCheck, GraduationCap } from "lucide-react";
+import {
+  ArrowRight,
+  TrendingDown,
+  TrendingUp,
+  Ban,
+  Check,
+  X,
+  CheckCheck,
+  GraduationCap,
+  Eye,
+  CheckCircle,
+} from "lucide-react";
 
-interface Recommendation {
-  type: string;
-  target: string;
-  campaign: string;
-  product_family: string;
-  reason: string;
-  metrics: Record<string, unknown>;
-  current_value: number;
-  suggested_value: number;
-  impact_estimate: string;
-  priority: string;
-  is_learning?: boolean;
+/* ── Types matching v2 API ─────────────────────────────────── */
+
+interface WaterfallAgreement {
+  agreeing: number;
+  total: number;
+  layers: string[];
 }
 
-const typeIcons: Record<string, typeof TrendingDown> = {
-  reduce_bid: TrendingDown,
-  increase_bid: TrendingUp,
-  pause: Pause,
-  add_negative: Ban,
+interface Recommendation {
+  id: string;
+  keyword: string;
+  campaign: string;
+  campaign_type: string;
+  product_family: string;
+  ad_group: string;
+  action: string; // BID_DOWN | BID_UP | BID_UP_NEW | NEGATIVE_CANDIDATE | BUDGET_INCREASE | BUDGET_DECREASE | MANUAL_REVIEW | STABLE
+  severity: string;
+  reason: string;
+  confidence_score: number;
+  confidence_level: string; // low | medium | high
+  time_layer: string;
+  is_learning: boolean;
+  waterfall_agreement: WaterfallAgreement;
+  current_bid: number;
+  recommended_bid: number | null;
+  bid_change: number | null;
+  spend_1d: number;
+  orders_1d: number;
+  spend_7d: number;
+  orders_7d: number;
+  spend_30d: number;
+  orders_30d: number;
+  cpa_7d: number | null;
+  cpa_30d: number | null;
+  cpa_lifetime: number | null;
+  is_protected: boolean;
+}
+
+/* ── Action type config ────────────────────────────────────── */
+
+const actionConfig: Record<string, { label: string; icon: typeof TrendingDown; color: string; bg: string }> = {
+  BID_DOWN:            { label: "Bid Down",       icon: TrendingDown,   color: "text-red-400",     bg: "bg-red-500/15" },
+  BID_UP:              { label: "Bid Up",         icon: TrendingUp,     color: "text-emerald-400", bg: "bg-emerald-500/15" },
+  BID_UP_NEW:          { label: "Bid Up (New)",   icon: TrendingUp,     color: "text-emerald-400", bg: "bg-emerald-500/15" },
+  NEGATIVE_CANDIDATE:  { label: "Negative",       icon: Ban,            color: "text-purple-400",  bg: "bg-purple-500/15" },
+  MANUAL_REVIEW:       { label: "Manual Review",  icon: Eye,            color: "text-amber-400",   bg: "bg-amber-500/15" },
+  STABLE:              { label: "Stable",         icon: CheckCircle,    color: "text-green-400",   bg: "bg-green-500/15" },
+  BUDGET_INCREASE:     { label: "Budget Up",      icon: TrendingUp,     color: "text-emerald-400", bg: "bg-emerald-500/15" },
+  BUDGET_DECREASE:     { label: "Budget Down",    icon: TrendingDown,   color: "text-red-400",     bg: "bg-red-500/15" },
 };
 
-const typeIconColors: Record<string, string> = {
-  reduce_bid: "bg-red-500/15 text-red-400",
-  increase_bid: "bg-emerald-500/15 text-emerald-400",
-  pause: "bg-amber-500/15 text-amber-400",
-  add_negative: "bg-purple-500/15 text-purple-400",
-};
+const defaultAction = { label: "Unknown", icon: TrendingDown, color: "text-white/40", bg: "bg-white/10" };
+
+/* ── Confidence config ─────────────────────────────────────── */
 
 const confidenceConfig: Record<string, { label: string; color: string; border: string; bg: string; dot: string }> = {
-  high: { label: "High Confidence", color: "text-emerald-400", border: "border-emerald-500/25", bg: "bg-emerald-500/10", dot: "bg-emerald-400" },
-  medium: { label: "Medium Confidence", color: "text-amber-400", border: "border-amber-500/25", bg: "bg-amber-500/10", dot: "bg-amber-400" },
-  low: { label: "Low Confidence", color: "text-blue-400", border: "border-blue-500/25", bg: "bg-blue-500/10", dot: "bg-blue-400" },
+  high:   { label: "HIGH",   color: "text-emerald-400", border: "border-emerald-500/25", bg: "bg-emerald-500/10", dot: "bg-emerald-400" },
+  medium: { label: "MEDIUM", color: "text-amber-400",   border: "border-amber-500/25",   bg: "bg-amber-500/10",   dot: "bg-amber-400" },
+  low:    { label: "LOW",    color: "text-blue-400",    border: "border-blue-500/25",    bg: "bg-blue-500/10",    dot: "bg-blue-400" },
 };
 
-const typeOptions = ["All", "Reduce Bid", "Increase Bid", "Pause", "Add Negative"];
-const typeMap: Record<string, string> = {
-  "Reduce Bid": "reduce_bid", "Increase Bid": "increase_bid", "Pause": "pause", "Add Negative": "add_negative",
-};
+/* ── Filter options ────────────────────────────────────────── */
 
-const confidenceOrder: Record<string, number> = { high: 0, medium: 1, low: 2 };
+const filterOptions = [
+  { label: "All",           value: "All" },
+  { label: "Bid Down",      value: "BID_DOWN" },
+  { label: "Bid Up",        value: "BID_UP" },
+  { label: "Negative",      value: "NEGATIVE_CANDIDATE" },
+  { label: "Learning",      value: "LEARNING" },
+  { label: "Manual Review", value: "MANUAL_REVIEW" },
+];
+
+/* ── Waterfall dots component ──────────────────────────────── */
+
+function WaterfallDots({ agreement }: { agreement: WaterfallAgreement }) {
+  const labels = ["1d", "7d", "30d", "∞"];
+  return (
+    <div className="flex items-center gap-1">
+      {labels.map((l, i) => (
+        <div
+          key={l}
+          className={`w-2 h-2 rounded-full ${
+            i < agreement.agreeing ? "bg-emerald-400" : "bg-white/10"
+          }`}
+          title={`${agreement.layers[i] ?? l} ${i < agreement.agreeing ? "agrees" : "disagrees"}`}
+        />
+      ))}
+      <span className="text-[10px] text-white/30 ml-1">
+        {agreement.agreeing}/{agreement.total}
+      </span>
+    </div>
+  );
+}
+
+/* ── Main page ─────────────────────────────────────────────── */
 
 export default function RecommendationsPage() {
   const f = useFilters();
   const [data, setData] = useState<Recommendation[]>([]);
   const [loading, setLoading] = useState(true);
-  const [typeFilter, setTypeFilter] = useState("All");
-  const [approved, setApproved] = useState<Set<number>>(new Set());
-  const [dismissed, setDismissed] = useState<Set<number>>(new Set());
-  const [selectedForBulk, setSelectedForBulk] = useState<Set<number>>(new Set());
+  const [actionFilter, setActionFilter] = useState("All");
+  const [approved, setApproved] = useState<Set<string>>(new Set());
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const [selectedForBulk, setSelectedForBulk] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     setLoading(true);
@@ -65,44 +131,44 @@ export default function RecommendationsPage() {
       .finally(() => setLoading(false));
   }, [f.portfolio]);
 
-  const filtered = (typeFilter === "All" ? data : data.filter(r => r.type === typeMap[typeFilter]))
-    .filter((_, i) => !dismissed.has(i))
-    .sort((a, b) => (confidenceOrder[a.priority] ?? 2) - (confidenceOrder[b.priority] ?? 2));
+  // Client-side filter for "Learning" (is_learning) and action types
+  const filtered = data
+    .filter((r) => {
+      if (actionFilter === "All") return true;
+      if (actionFilter === "LEARNING") return r.is_learning;
+      return r.action === actionFilter;
+    })
+    .filter((r) => !dismissed.has(r.id));
 
-  const handleApprove = (idx: number) => {
-    setApproved(prev => new Set(prev).add(idx));
-  };
-
-  const handleDismiss = (idx: number) => {
-    setDismissed(prev => new Set(prev).add(idx));
-  };
-
-  const toggleBulkSelect = (idx: number) => {
-    setSelectedForBulk(prev => {
+  const handleApprove = (id: string) => setApproved((prev) => new Set(prev).add(id));
+  const handleDismiss = (id: string) => setDismissed((prev) => new Set(prev).add(id));
+  const toggleBulkSelect = (id: string) => {
+    setSelectedForBulk((prev) => {
       const next = new Set(prev);
-      if (next.has(idx)) next.delete(idx);
-      else next.add(idx);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   };
 
   const handleBulkApprove = () => {
-    setApproved(prev => {
+    setApproved((prev) => {
       const next = new Set(prev);
-      selectedForBulk.forEach(i => next.add(i));
+      selectedForBulk.forEach((id) => next.add(id));
       return next;
     });
     setSelectedForBulk(new Set());
   };
 
   const selectAllVisible = () => {
-    const indices = filtered.map((_, i) => data.indexOf(filtered[i])).filter(i => i >= 0 && !approved.has(i));
-    setSelectedForBulk(new Set(indices));
+    const ids = filtered.map((r) => r.id).filter((id) => !approved.has(id));
+    setSelectedForBulk(new Set(ids));
   };
 
   // Summary stats
-  const highCount = data.filter(r => r.priority === "high").length;
-  const medCount = data.filter(r => r.priority === "medium").length;
+  const highCount = data.filter((r) => r.confidence_level === "high").length;
+  const medCount = data.filter((r) => r.confidence_level === "medium").length;
+  const learningCount = data.filter((r) => r.is_learning).length;
 
   return (
     <div className="space-y-6">
@@ -129,13 +195,19 @@ export default function RecommendationsPage() {
           </div>
           {highCount > 0 && (
             <div className="flex items-center gap-2 px-4 py-2.5 bg-emerald-500/[0.06] border border-emerald-500/15 rounded-xl">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse-dot" />
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span className="text-[11px] font-bold text-emerald-400/80 tabular-nums">{highCount} high confidence</span>
             </div>
           )}
           {medCount > 0 && (
             <div className="flex items-center gap-2 px-4 py-2.5 bg-amber-500/[0.06] border border-amber-500/15 rounded-xl">
               <span className="text-[11px] font-bold text-amber-400/80 tabular-nums">{medCount} medium</span>
+            </div>
+          )}
+          {learningCount > 0 && (
+            <div className="flex items-center gap-2 px-4 py-2.5 bg-blue-500/[0.06] border border-blue-500/15 rounded-xl">
+              <GraduationCap className="w-3.5 h-3.5 text-blue-400" />
+              <span className="text-[11px] font-bold text-blue-400/80 tabular-nums">{learningCount} learning</span>
             </div>
           )}
           <button
@@ -149,17 +221,17 @@ export default function RecommendationsPage() {
 
       {/* Filter Bar */}
       <div className="flex items-center gap-1 bg-white/[0.03] rounded-xl p-1 w-fit">
-        {typeOptions.map(t => (
+        {filterOptions.map((opt) => (
           <button
-            key={t}
-            onClick={() => setTypeFilter(t)}
+            key={opt.value}
+            onClick={() => setActionFilter(opt.value)}
             className={`px-3 py-1.5 text-[11px] font-medium rounded-lg transition-all duration-200 ${
-              typeFilter === t
+              actionFilter === opt.value
                 ? "bg-white/[0.08] text-white shadow-sm"
                 : "text-white/40 hover:text-white/70 hover:bg-white/[0.04]"
             }`}
           >
-            {t}
+            {opt.label}
           </button>
         ))}
       </div>
@@ -177,30 +249,28 @@ export default function RecommendationsPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filtered.map((rec, i) => {
-            const realIdx = data.indexOf(rec);
-            const IconComp = typeIcons[rec.type] || TrendingDown;
-            const iconColor = typeIconColors[rec.type] || "bg-white/10 text-white/40";
-            const conf = confidenceConfig[rec.priority] || confidenceConfig.low;
-            const isApproved = approved.has(realIdx);
-            const isSelected = selectedForBulk.has(realIdx);
-            const isLearning = rec.is_learning || rec.product_family?.toLowerCase().includes("new");
+          {filtered.map((rec) => {
+            const act = actionConfig[rec.action] || defaultAction;
+            const IconComp = act.icon;
+            const conf = confidenceConfig[rec.confidence_level] || confidenceConfig.low;
+            const isApproved = approved.has(rec.id);
+            const isSelected = selectedForBulk.has(rec.id);
 
             return (
               <div
-                key={i}
+                key={rec.id}
                 className={`relative rounded-2xl border p-5 transition-all duration-200 ${
                   isApproved
                     ? "border-emerald-500/30 bg-emerald-500/[0.04] opacity-60"
-                    : isLearning
-                    ? `${conf.border} bg-blue-500/[0.03]`
+                    : rec.is_learning
+                    ? "border-blue-500/25 bg-blue-500/[0.03]"
                     : `${conf.border} bg-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.06)] hover:-translate-y-0.5`
                 }`}
               >
                 {/* Bulk select checkbox */}
                 {!isApproved && (
                   <button
-                    onClick={() => toggleBulkSelect(realIdx)}
+                    onClick={() => toggleBulkSelect(rec.id)}
                     className={`absolute top-3 right-3 w-5 h-5 rounded-md border transition-all duration-200 flex items-center justify-center ${
                       isSelected
                         ? "bg-blue-500/30 border-blue-400/50 text-blue-400"
@@ -212,17 +282,19 @@ export default function RecommendationsPage() {
                 )}
 
                 {/* Learning badge */}
-                {isLearning && (
+                {rec.is_learning && (
                   <div className="flex items-center gap-1.5 mb-3">
                     <GraduationCap className="w-3.5 h-3.5 text-blue-400" />
-                    <span className="text-[10px] font-bold uppercase text-blue-400/80">Learning Mode — Softer Recommendation</span>
+                    <span className="text-[10px] font-bold uppercase text-blue-400/80">
+                      Learning Mode
+                    </span>
                   </div>
                 )}
 
-                {/* Header */}
+                {/* Header: action icon + confidence badge + waterfall */}
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${iconColor}`}>
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${act.bg} ${act.color}`}>
                       <IconComp className="w-5 h-5" />
                     </div>
                     {/* Confidence badge */}
@@ -231,44 +303,46 @@ export default function RecommendationsPage() {
                       <span className={`text-[10px] font-bold uppercase ${conf.color}`}>{conf.label}</span>
                     </div>
                   </div>
+                  {/* Waterfall agreement */}
+                  <WaterfallDots agreement={rec.waterfall_agreement} />
+                </div>
+
+                {/* Action type label */}
+                <div className="mb-2">
+                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${act.bg} ${act.color}`}>
+                    {act.label}
+                  </span>
                 </div>
 
                 {/* Product & Keyword */}
                 <h3 className="text-[14px] font-bold text-white/90 mb-0.5">{rec.product_family || rec.campaign}</h3>
-                <p className="text-[12px] text-white/50 mb-1 truncate">Keyword: <span className="text-white/70 font-medium">{rec.target}</span></p>
+                <p className="text-[12px] text-white/50 mb-1 truncate">
+                  Keyword: <span className="text-white/70 font-medium">{rec.keyword}</span>
+                </p>
                 <p className="text-[11px] text-white/25 mb-3 truncate">{rec.campaign}</p>
 
                 {/* Reason */}
                 <p className="text-xs text-white/40 mb-4 leading-relaxed">{rec.reason}</p>
 
                 {/* Current → Recommended Bid */}
-                {(rec.current_value != null || rec.suggested_value != null) && (
+                {rec.recommended_bid != null && (
                   <div className="flex items-center gap-2 text-xs mb-4">
-                    {rec.current_value != null && (
-                      <div className="flex-1 bg-white/[0.04] border border-white/[0.06] rounded-xl p-3 text-center">
-                        <span className="text-[10px] text-white/25 uppercase tracking-wider block mb-1">Current Bid</span>
-                        <span className="text-white/60 font-bold text-sm">{fmtCurrency(rec.current_value)}</span>
-                      </div>
-                    )}
-                    {rec.current_value != null && rec.suggested_value != null && (
-                      <ArrowRight className="w-4 h-4 text-white/20 flex-shrink-0" />
-                    )}
-                    {rec.suggested_value != null && (
-                      <div className="flex-1 bg-blue-500/[0.06] border border-blue-500/20 rounded-xl p-3 text-center">
-                        <span className="text-[10px] text-blue-400/50 uppercase tracking-wider block mb-1">Recommended</span>
-                        <span className="text-blue-400 font-bold text-sm">{fmtCurrency(rec.suggested_value)}</span>
-                      </div>
-                    )}
+                    <div className="flex-1 bg-white/[0.04] border border-white/[0.06] rounded-xl p-3 text-center">
+                      <span className="text-[10px] text-white/25 uppercase tracking-wider block mb-1">Current Bid</span>
+                      <span className="text-white/60 font-bold text-sm">{fmtCurrency(rec.current_bid)}</span>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-white/20 flex-shrink-0" />
+                    <div className="flex-1 bg-blue-500/[0.06] border border-blue-500/20 rounded-xl p-3 text-center">
+                      <span className="text-[10px] text-blue-400/50 uppercase tracking-wider block mb-1">Recommended</span>
+                      <span className="text-blue-400 font-bold text-sm">{fmtCurrency(rec.recommended_bid)}</span>
+                    </div>
                   </div>
                 )}
 
-                {/* Impact */}
-                {rec.impact_estimate && (
-                  <div className="bg-white/[0.03] border border-white/[0.06] rounded-xl px-3 py-2 mb-4">
-                    <span className="text-[10px] text-white/25 uppercase tracking-wider">Expected Impact</span>
-                    <p className="text-[12px] text-white/60 font-medium">{rec.impact_estimate}</p>
-                  </div>
-                )}
+                {/* Time layer info */}
+                <div className="text-[10px] text-white/20 mb-4">
+                  Decisive layer: <span className="text-white/40">{rec.time_layer}</span>
+                </div>
 
                 {/* Action Buttons */}
                 {isApproved ? (
@@ -279,14 +353,14 @@ export default function RecommendationsPage() {
                 ) : (
                   <div className="flex gap-2">
                     <button
-                      onClick={() => handleApprove(realIdx)}
+                      onClick={() => handleApprove(rec.id)}
                       className="flex-1 py-2.5 text-xs font-semibold text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 rounded-xl transition-all duration-200 flex items-center justify-center gap-1.5"
                     >
                       <Check className="w-3.5 h-3.5" />
                       Approve
                     </button>
                     <button
-                      onClick={() => handleDismiss(realIdx)}
+                      onClick={() => handleDismiss(rec.id)}
                       className="py-2.5 px-4 text-xs font-semibold text-white/30 bg-white/[0.04] hover:bg-red-500/10 hover:text-red-400 border border-white/[0.08] rounded-xl transition-all duration-200 flex items-center justify-center gap-1.5"
                     >
                       <X className="w-3.5 h-3.5" />

@@ -21,27 +21,6 @@ export function fmtPercent(n: number | null | undefined): string {
   return `${(n * 100).toFixed(1)}%`;
 }
 
-export function getDefaultDates() {
-  const end = new Date();
-  const start = new Date();
-  start.setDate(end.getDate() - 7);
-  const compareEnd = new Date(start);
-  compareEnd.setDate(compareEnd.getDate() - 1);
-  const compareStart = new Date(compareEnd);
-  compareStart.setDate(compareStart.getDate() - 7);
-  return {
-    startDate: start.toISOString().split("T")[0],
-    endDate: end.toISOString().split("T")[0],
-    compareStart: compareStart.toISOString().split("T")[0],
-    compareEnd: compareEnd.toISOString().split("T")[0],
-  };
-}
-
-export function fmtRoas(n: number | null | undefined): string {
-  if (n === null || n === undefined) return "—";
-  return `${n.toFixed(2)}x`;
-}
-
 export function cpaColor(cpa: number, target: number): "success" | "danger" | "warning" {
   if (cpa <= target) return "success";
   if (cpa <= target * 1.5) return "warning";
@@ -52,4 +31,25 @@ export function cpaColorClass(cpa: number, target: number): string {
   if (cpa <= target) return "text-success";
   if (cpa <= target * 1.5) return "text-warning";
   return "text-danger";
+}
+
+export function fmtRoas(n: number | null | undefined): string {
+  if (n === null || n === undefined) return "—";
+  return `${n.toFixed(2)}x`;
+}
+
+export function getDefaultDates(): { startDate: string; endDate: string; compareStart: string; compareEnd: string } {
+  const end = new Date();
+  const start = new Date();
+  start.setDate(start.getDate() - 30);
+  const compEnd = new Date(start);
+  compEnd.setDate(compEnd.getDate() - 1);
+  const compStart = new Date(compEnd);
+  compStart.setDate(compStart.getDate() - 30);
+  return {
+    startDate: start.toISOString().split("T")[0],
+    endDate: end.toISOString().split("T")[0],
+    compareStart: compStart.toISOString().split("T")[0],
+    compareEnd: compEnd.toISOString().split("T")[0],
+  };
 }

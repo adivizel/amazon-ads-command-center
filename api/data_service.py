@@ -1,883 +1,700 @@
 """
-Data service v2: loads CSVs, computes all metrics via pandas.
-No dependency on engine module.
+Data service: loads CSVs, runs rule engine, caches results,
+and provides aggregate functions for all API endpoints.
 """
 
+import sys
+import os
 import json
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
-from datetime import datetime, timedelta
+from typing import Dict, List, Optional, Any
+from datetime import timedelta
 
 import pandas as pd
 import numpy as np
 
+# Add parent directory so we can import engine
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from engine import RuleEngine, Recommendation, ActionType, Severity
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data" / "demo"
-VIEWS_PATH = BASE_DIR / "api" / "saved_views.json"
+CONFIG_DIR = BASE_DIR / "config"
+TARGETS_PATH = CONFIG_DIR / "targets.json"
 
-# ── In-memory cache ──────────────────────────────────────────
+# ── Cache ─────────────────────────────────────────────────────
 _cache: Dict[str, Any] = {}
-_loaded = False
+_cache_ts: float = 0
+CACHE_TTL = 300  # 5 minutes
 
 
-def _ensure():
-    global _cache, _loaded
-    if _loaded:
+def _load_targets() -> dict:
+    with open(TARGETS_PATH) as f:
+        return json.load(f)
+
+
+def _save_targets(data: dict):
+    with open(TARGETS_PATH, "w") as f:
+        json.dump(data, f, indent=2)
+
+
+def _ensure_cache():
+    global _cache, _cache_ts
+    if _cache and (time.time() - _cache_ts < CACHE_TTL):
         return
-    st = pd.read_csv(DATA_DIR / "search_terms_daily.csv", parse_dates=["date"])
-    camps = pd.read_csv(DATA_DIR / "campaigns.csv")
-    pf = pd.read_csv(DATA_DIR / "product_families.csv")
-    # build target map: product_family -> {target_cpa, target_acos}
-    targets = {}
-    for _, r in pf.iterrows():
-        targets[r["product_family"]] = {
-            "target_cpa": float(r["target_cpa"]),
-            "target_acos": float(r["target_acos"]),
-        }
-    _cache["st"] = st
-    _cache["camps"] = camps
-    _cache["pf"] = pf
-    _cache["targets"] = targets
-    _cache["today"] = st["date"].max()
-    _loaded = True
+    _rebuild_cache()
 
 
-def _target_acos(pf_name: str) -> float:
-    return _cache["targets"].get(pf_name, {}).get("target_acos", 25.0)
+def invalidate_cache():
+    global _cache_ts
+    _cache_ts = 0
 
 
-def _target_cpa(pf_name: str) -> float:
-    return _cache["targets"].get(pf_name, {}).get("target_cpa", 10.0)
+def _rebuild_cache():
+    global _cache, _cache_ts
+
+    # Load data
+    campaigns_df = pd.read_csv(DATA_DIR / "campaigns.csv")
+    st_df = pd.read_csv(DATA_DIR / "search_terms_daily.csv", parse_dates=["date"])
+    pf_df = pd.read_csv(DATA_DIR / "product_families.csv")
+
+    # Map product_family short names to full names from targets
+    targets_raw = _load_targets()
+    pf_map = {}  # short -> full display name
+    for full_name, cfg in targets_raw.get("product_families", {}).items():
+        short = full_name.split("(")[0].strip() if "(" in full_name else full_name
+        pf_map[short] = full_name
+        pf_map[full_name] = full_name
+
+    # Add display product_family
+    st_df["product_family_display"] = st_df["product_family"].map(
+        lambda x: pf_map.get(x, x)
+    )
+
+    # Run rule engine
+    engine = RuleEngine(
+        targets=targets_raw.get("product_families", {}),
+        defaults=targets_raw.get("defaults"),
+    )
+    recommendations = engine.run(st_df)
+
+    # Assign IDs
+    for i, rec in enumerate(recommendations):
+        rec._id = f"REC-{i:05d}"
+
+    today = st_df["date"].max()
+
+    _cache = {
+        "campaigns_df": campaigns_df,
+        "st_df": st_df,
+        "pf_df": pf_df,
+        "recommendations": recommendations,
+        "targets_raw": targets_raw,
+        "today": today,
+    }
+    _cache_ts = time.time()
 
 
-def _default_dates(start_date: Optional[str], end_date: Optional[str]):
-    _ensure()
-    today = _cache["today"]
-    if end_date:
-        ed = pd.Timestamp(end_date)
+# ── Helpers ───────────────────────────────────────────────────
+
+def _safe_cpa(spend, orders):
+    return round(spend / orders, 2) if orders > 0 else None
+
+
+def _health(cpa, target_cpa):
+    if cpa is None:
+        return "unknown"
+    if cpa <= target_cpa:
+        return "good"
+    if cpa <= target_cpa * 1.3:
+        return "warning"
+    return "critical"
+
+
+def _confidence_level(score: int) -> str:
+    if score >= 70:
+        return "high"
+    if score >= 40:
+        return "medium"
+    return "low"
+
+
+def _waterfall_agreement(rec: Recommendation) -> dict:
+    """Compute how many time layers agree on the action."""
+    layers = ["1d", "7d", "30d", "lifetime"]
+    # The time_layer field tells us the decisive layer; confidence_score encodes agreement
+    # Higher confidence = more layers agree. Map score to layer count.
+    if rec.confidence_score >= 75:
+        agreeing = 4
+    elif rec.confidence_score >= 50:
+        agreeing = 3
+    elif rec.confidence_score >= 25:
+        agreeing = 2
     else:
-        ed = today
-    if start_date:
-        sd = pd.Timestamp(start_date)
-    else:
-        sd = ed - timedelta(days=6)
-    return sd, ed
+        agreeing = 1
+    return {"agreeing": agreeing, "total": len(layers), "layers": layers}
 
 
-def _agg(df: pd.DataFrame) -> dict:
-    """Aggregate a search_terms df into standard metrics."""
-    spend = float(df["spend"].sum())
-    clicks = int(df["clicks"].sum())
-    impressions = int(df["impressions"].sum())
-    orders = int(df["orders"].sum())
-    sales = float(df["sales"].sum())
-    acos = round(spend / sales * 100, 2) if sales > 0 else None
-    roas = round(sales / spend, 2) if spend > 0 else None
-    ctr = round(clicks / impressions * 100, 2) if impressions > 0 else None
-    cvr = round(orders / clicks * 100, 2) if clicks > 0 else None
-    cpc = round(spend / clicks, 2) if clicks > 0 else None
+def _is_learning(rec: Recommendation) -> bool:
+    """A recommendation is in learning mode if data is insufficient (low confidence + recent)."""
+    return rec.confidence_score < 25 and rec.time_layer in ("1d", "7d")
+
+
+def _rec_to_dict(rec: Recommendation) -> dict:
     return {
-        "spend": round(spend, 2),
-        "clicks": clicks,
-        "impressions": impressions,
-        "orders": orders,
-        "sales": round(sales, 2),
-        "acos": acos,
-        "roas": roas,
-        "ctr": ctr,
-        "cvr": cvr,
-        "cpc": cpc,
+        "id": getattr(rec, "_id", None),
+        "keyword": rec.keyword,
+        "campaign": rec.campaign,
+        "campaign_type": rec.campaign_type,
+        "product_family": rec.product_family,
+        "ad_group": rec.ad_group,
+        "action": rec.action.value,
+        "severity": rec.severity.value,
+        "reason": rec.reason,
+        "confidence_score": rec.confidence_score,
+        "confidence_level": _confidence_level(rec.confidence_score),
+        "time_layer": rec.time_layer,
+        "is_learning": _is_learning(rec),
+        "waterfall_agreement": _waterfall_agreement(rec),
+        "current_bid": rec.current_bid,
+        "recommended_bid": rec.recommended_bid,
+        "bid_change": rec.bid_change,
+        "spend_1d": rec.spend_1d,
+        "orders_1d": rec.orders_1d,
+        "spend_7d": rec.spend_7d,
+        "orders_7d": rec.orders_7d,
+        "spend_30d": rec.spend_30d,
+        "orders_30d": rec.orders_30d,
+        "cpa_7d": rec.cpa_7d,
+        "cpa_30d": rec.cpa_30d,
+        "cpa_lifetime": rec.cpa_lifetime,
+        "top_of_search_pct": rec.top_of_search_pct,
+        "is_protected": rec.is_protected,
+        "budget_current": rec.budget_current,
+        "budget_recommended": rec.budget_recommended,
+        "budget_utilization_pct": rec.budget_utilization_pct,
     }
 
 
-def _with_compare(current: dict, prev: Optional[dict]) -> dict:
-    """Add prev_ and _change_pct fields if prev is provided."""
-    if prev is None:
-        return current
-    result = dict(current)
-    for k in ["spend", "clicks", "impressions", "orders", "sales", "acos", "roas", "ctr", "cvr", "cpc"]:
-        pv = prev.get(k)
-        result[f"prev_{k}"] = pv
-        cv = current.get(k)
-        if cv is not None and pv is not None and pv != 0:
-            result[f"{k}_change_pct"] = round((cv - pv) / abs(pv) * 100, 2)
-        else:
-            result[f"{k}_change_pct"] = None
-    return result
+# ── Public API ────────────────────────────────────────────────
 
+def get_portfolio() -> dict:
+    _ensure_cache()
+    st_df = _cache["st_df"]
+    campaigns_df = _cache["campaigns_df"]
+    recs = _cache["recommendations"]
+    targets_raw = _cache["targets_raw"]
+    today = _cache["today"]
 
-# ── Portfolios ───────────────────────────────────────────────
+    d1 = st_df[st_df["date"] >= today]
+    d7 = st_df[st_df["date"] >= today - timedelta(days=7)]
 
-def get_portfolios():
-    _ensure()
-    return list(_cache["targets"].keys())
+    total_spend_1d = round(d1["spend"].sum(), 2)
+    total_orders_1d = int(d1["orders"].sum())
+    total_spend_7d = d7["spend"].sum()
+    total_orders_7d = int(d7["orders"].sum())
 
+    critical_recs = [r for r in recs if r.severity == Severity.CRITICAL]
+    non_stable = [r for r in recs if r.severity != Severity.STABLE]
 
-def _build_time_series(period: pd.DataFrame, granularity: str) -> list:
-    """Build time_series buckets from a period dataframe, grouped by day or ISO week."""
-    if period.empty:
-        return []
-    if granularity == "weekly":
-        period = period.copy()
-        period["_week"] = period["date"].dt.isocalendar().week.astype(int)
-        period["_year"] = period["date"].dt.isocalendar().year.astype(int)
-        # week_start = Monday of that ISO week
-        period["_period_start"] = period["date"] - pd.to_timedelta(period["date"].dt.weekday, unit="D")
-        grouped = period.groupby("_period_start")
-    else:
-        grouped = period.groupby("date")
+    kpis = {
+        "total_spend_1d": total_spend_1d,
+        "total_orders_1d": total_orders_1d,
+        "overall_cpa_1d": _safe_cpa(total_spend_1d, total_orders_1d),
+        "overall_cpa_7d": _safe_cpa(total_spend_7d, total_orders_7d),
+        "active_campaigns": int(campaigns_df[campaigns_df["status"] == "active"].shape[0]),
+        "open_recommendations": len(non_stable),
+        "critical_count": len(critical_recs),
+    }
 
-    buckets = []
-    for key, grp in sorted(grouped):
-        spend = float(grp["spend"].sum())
-        sales = float(grp["sales"].sum())
-        orders = int(grp["orders"].sum())
-        acos = round(spend / sales * 100, 2) if sales > 0 else None
-        roas = round(sales / spend, 2) if spend > 0 else None
-        buckets.append({
-            "period_start": pd.Timestamp(key).strftime("%Y-%m-%d"),
-            "sales": round(sales, 2),
-            "spend": round(spend, 2),
-            "orders": orders,
-            "acos": acos,
-            "roas": roas,
+    # Per product
+    products = []
+    pf_families = targets_raw.get("product_families", {})
+    # Group by product_family_display
+    for pf_display, pf_cfg in pf_families.items():
+        short = pf_display.split("(")[0].strip() if "(" in pf_display else pf_display
+        target_cpa = pf_cfg["target_cpa"]
+
+        pf_st = st_df[st_df["product_family"] == short]
+        pf_camps = campaigns_df[campaigns_df["product_family"] == short]
+
+        pf_d1 = pf_st[pf_st["date"] >= today]
+        pf_d7 = pf_st[pf_st["date"] >= today - timedelta(days=7)]
+        pf_d30 = pf_st[pf_st["date"] >= today - timedelta(days=30)]
+
+        s1 = round(pf_d1["spend"].sum(), 2)
+        o1 = int(pf_d1["orders"].sum())
+        s7 = pf_d7["spend"].sum()
+        o7 = int(pf_d7["orders"].sum())
+        s30 = pf_d30["spend"].sum()
+        o30 = int(pf_d30["orders"].sum())
+
+        cpa_1d = _safe_cpa(s1, o1)
+        cpa_7d = _safe_cpa(s7, o7)
+        cpa_30d = _safe_cpa(s30, o30)
+
+        pf_recs = [r for r in recs if r.product_family == short or r.product_family == pf_display]
+        pf_non_stable = [r for r in pf_recs if r.severity != Severity.STABLE]
+        pf_critical = [r for r in pf_recs if r.severity == Severity.CRITICAL]
+
+        products.append({
+            "name": pf_display,
+            "target_cpa": target_cpa,
+            "campaigns_count": int(pf_camps.shape[0]),
+            "spend_1d": s1,
+            "orders_1d": o1,
+            "cpa_1d": cpa_1d,
+            "cpa_7d": cpa_7d,
+            "cpa_30d": cpa_30d,
+            "health": _health(cpa_7d, target_cpa),
+            "recommendations_count": len(pf_non_stable),
+            "critical_count": len(pf_critical),
         })
-    return buckets
+
+    return {"kpis": kpis, "products": products}
 
 
-def get_portfolios_summary(start_date, end_date, compare_start, compare_end, granularity="daily"):
-    _ensure()
-    st = _cache["st"]
-    sd, ed = _default_dates(start_date, end_date)
-    period = st[(st["date"] >= sd) & (st["date"] <= ed)]
+def get_product_detail(product_family: str) -> Optional[dict]:
+    _ensure_cache()
+    st_df = _cache["st_df"]
+    campaigns_df = _cache["campaigns_df"]
+    recs = _cache["recommendations"]
+    targets_raw = _cache["targets_raw"]
+    today = _cache["today"]
 
-    have_compare = compare_start and compare_end
-    if have_compare:
-        csd, ced = pd.Timestamp(compare_start), pd.Timestamp(compare_end)
-        prev_period = st[(st["date"] >= csd) & (st["date"] <= ced)]
-    else:
-        prev_period = None
+    # Resolve product family name
+    pf_families = targets_raw.get("product_families", {})
+    matched_display = None
+    matched_short = None
+    for pf_display in pf_families:
+        short = pf_display.split("(")[0].strip() if "(" in pf_display else pf_display
+        if product_family.lower() in pf_display.lower() or pf_display.lower() in product_family.lower() or product_family.lower() == short.lower():
+            matched_display = pf_display
+            matched_short = short
+            break
 
-    portfolios = []
-    for pf_name in _cache["targets"]:
-        cur = _agg(period[period["product_family"] == pf_name])
-        prev = _agg(prev_period[prev_period["product_family"] == pf_name]) if prev_period is not None else None
-        entry = {"name": pf_name, **_with_compare(cur, prev)}
-        portfolios.append(entry)
+    if not matched_display:
+        return None
 
-    total_cur = _agg(period)
-    total_prev = _agg(prev_period) if prev_period is not None else None
-    totals = _with_compare(total_cur, total_prev)
+    target_cfg = pf_families[matched_display]
+    target_cpa = target_cfg["target_cpa"]
 
-    time_series = _build_time_series(period, granularity)
+    pf_st = st_df[st_df["product_family"] == matched_short]
+    pf_camps = campaigns_df[campaigns_df["product_family"] == matched_short]
 
-    return {"portfolios": portfolios, "totals": totals, "time_series": time_series}
+    d1 = pf_st[pf_st["date"] >= today]
+    d7 = pf_st[pf_st["date"] >= today - timedelta(days=7)]
+    d30 = pf_st[pf_st["date"] >= today - timedelta(days=30)]
 
+    s1, o1 = round(d1["spend"].sum(), 2), int(d1["orders"].sum())
+    s7, o7 = round(d7["spend"].sum(), 2), int(d7["orders"].sum())
+    s30, o30 = round(d30["spend"].sum(), 2), int(d30["orders"].sum())
 
-# ── Campaigns ────────────────────────────────────────────────
+    sales7 = d7["sales"].sum()
+    acos_7d = round((s7 / sales7) * 100, 2) if sales7 > 0 else None
 
-def get_campaigns(portfolio, start_date, end_date, compare_start, compare_end, sort_by, sort_dir, product_family=None):
-    _ensure()
-    st = _cache["st"]
-    camps = _cache["camps"]
-    sd, ed = _default_dates(start_date, end_date)
+    # Budget utilization avg
+    camp_daily = d7.groupby(["campaign_id", "date"])["spend"].sum().reset_index()
+    camp_budgets = pf_camps.set_index("campaign_id")["daily_budget"]
+    utils = []
+    for cid, grp in camp_daily.groupby("campaign_id"):
+        if cid in camp_budgets.index:
+            budget = camp_budgets[cid]
+            if budget > 0:
+                utils.append(grp["spend"].mean() / budget)
+    budget_util_avg = round(np.mean(utils), 2) if utils else None
 
-    period = st[(st["date"] >= sd) & (st["date"] <= ed)]
-    have_compare = compare_start and compare_end
-    if have_compare:
-        csd, ced = pd.Timestamp(compare_start), pd.Timestamp(compare_end)
-        prev_period = st[(st["date"] >= csd) & (st["date"] <= ced)]
+    kpis = {
+        "spend_1d": s1, "spend_7d": s7, "spend_30d": s30,
+        "orders_1d": o1, "orders_7d": o7, "orders_30d": o30,
+        "cpa_1d": _safe_cpa(s1, o1), "cpa_7d": _safe_cpa(s7, o7), "cpa_30d": _safe_cpa(s30, o30),
+        "acos_7d": acos_7d,
+        "budget_utilization_avg": budget_util_avg,
+    }
 
-    if portfolio:
-        camps = camps[camps["product_family"] == portfolio]
-    if product_family:
-        camps = camps[camps["product_family"] == product_family]
+    # Campaigns list
+    campaigns_list = []
+    for _, camp in pf_camps.iterrows():
+        cid = camp["campaign_id"]
+        cst = pf_st[pf_st["campaign_id"] == cid]
+        cd1 = cst[cst["date"] >= today]
+        cd7 = cst[cst["date"] >= today - timedelta(days=7)]
 
-    results = []
-    for _, c in camps.iterrows():
-        cid = c["campaign_id"]
-        cur = _agg(period[period["campaign_id"] == cid])
-        prev = _agg(prev_period[prev_period["campaign_id"] == cid]) if have_compare else None
-        entry = {
+        cs1 = round(cd1["spend"].sum(), 2)
+        co1 = int(cd1["orders"].sum())
+        cs7 = cd7["spend"].sum()
+        co7 = int(cd7["orders"].sum())
+        budget = camp["daily_budget"]
+        util = round(cs1 / budget, 2) if budget > 0 else 0
+
+        camp_recs = [r for r in recs if r.campaign == camp["campaign_name"] and r.severity != Severity.STABLE]
+
+        campaigns_list.append({
             "campaign_id": cid,
-            "campaign_name": c["campaign_name"],
-            "product_family": c["product_family"],
-            "campaign_type": c["campaign_type"],
-            "match_type": c["match_type"],
-            "status": c["status"],
-            "daily_budget": float(c["daily_budget"]),
-            **_with_compare(cur, prev),
-        }
-        results.append(entry)
+            "campaign_name": camp["campaign_name"],
+            "campaign_type": camp["campaign_type"],
+            "match_type": camp["match_type"],
+            "daily_budget": budget,
+            "spend_1d": cs1,
+            "orders_1d": co1,
+            "cpa_1d": _safe_cpa(cs1, co1),
+            "cpa_7d": _safe_cpa(cs7, co7),
+            "budget_utilization": util,
+            "health": _health(_safe_cpa(cs7, co7), target_cpa),
+            "recommendations_count": len(camp_recs),
+            "status": camp["status"],
+        })
 
-    # Sort
-    sort_key = sort_by or "spend"
-    reverse = (sort_dir or "desc") == "desc"
-    results.sort(key=lambda x: x.get(sort_key) or 0, reverse=reverse)
-    return results
+    # Recommendations
+    pf_recs = [_rec_to_dict(r) for r in recs
+               if (r.product_family == matched_short or r.product_family == matched_display)
+               and r.severity != Severity.STABLE]
+
+    # Daily performance
+    daily_perf = pf_st.groupby("date").agg(
+        spend=("spend", "sum"), sales=("sales", "sum"), orders=("orders", "sum")
+    ).reset_index()
+    daily_perf["date"] = daily_perf["date"].dt.strftime("%Y-%m-%d")
+    daily_perf = daily_perf.round(2).to_dict(orient="records")
+
+    return {
+        "product": {"name": matched_display, "target_cpa": target_cpa, **target_cfg},
+        "kpis": kpis,
+        "campaigns": campaigns_list,
+        "recommendations": pf_recs,
+        "daily_performance": daily_perf,
+    }
 
 
-def get_campaign_summary(campaign_id, start_date, end_date):
-    _ensure()
-    st = _cache["st"]
-    camps = _cache["camps"]
-    sd, ed = _default_dates(start_date, end_date)
+def get_campaign_detail(campaign_id: str) -> Optional[dict]:
+    _ensure_cache()
+    st_df = _cache["st_df"]
+    campaigns_df = _cache["campaigns_df"]
+    recs = _cache["recommendations"]
+    targets_raw = _cache["targets_raw"]
+    today = _cache["today"]
 
-    camp_row = camps[camps["campaign_id"] == campaign_id]
+    camp_row = campaigns_df[campaigns_df["campaign_id"] == campaign_id]
     if camp_row.empty:
         return None
     camp = camp_row.iloc[0]
+    cname = camp["campaign_name"]
+    budget = camp["daily_budget"]
 
-    cst = st[(st["campaign_id"] == campaign_id) & (st["date"] >= sd) & (st["date"] <= ed)]
-    metrics = _agg(cst)
+    cst = st_df[st_df["campaign_id"] == campaign_id]
+    if cst.empty:
+        return None
 
-    daily = cst.groupby("date").agg(
-        spend=("spend", "sum"), clicks=("clicks", "sum"), impressions=("impressions", "sum"),
-        orders=("orders", "sum"), sales=("sales", "sum")
+    d1 = cst[cst["date"] >= today]
+    d7 = cst[cst["date"] >= today - timedelta(days=7)]
+    d30 = cst[cst["date"] >= today - timedelta(days=30)]
+
+    s1, o1 = round(d1["spend"].sum(), 2), int(d1["orders"].sum())
+    s7, o7 = round(d7["spend"].sum(), 2), int(d7["orders"].sum())
+    s30, o30 = round(d30["spend"].sum(), 2), int(d30["orders"].sum())
+    sales7 = d7["sales"].sum()
+
+    pf_short = camp["product_family"]
+    pf_families = targets_raw.get("product_families", {})
+    target_cpa = 10.0
+    for pf_display, cfg in pf_families.items():
+        short = pf_display.split("(")[0].strip() if "(" in pf_display else pf_display
+        if short == pf_short or pf_display == pf_short:
+            target_cpa = cfg["target_cpa"]
+            break
+
+    spend_today = s1
+    util = round(spend_today / budget, 2) if budget > 0 else 0
+
+    # Budget recommendation
+    budget_rec = None
+    budget_recommended = None
+    for r in recs:
+        if r.campaign == cname and r.action in (ActionType.BUDGET_INCREASE, ActionType.BUDGET_DECREASE):
+            budget_rec = r.action.value
+            budget_recommended = r.budget_recommended
+            break
+
+    kpis = {
+        "spend_1d": s1, "spend_7d": s7, "spend_30d": s30,
+        "orders_1d": o1, "orders_7d": o7, "orders_30d": o30,
+        "cpa_1d": _safe_cpa(s1, o1), "cpa_7d": _safe_cpa(s7, o7), "cpa_30d": _safe_cpa(s30, o30),
+        "acos_7d": round((s7 / sales7) * 100, 2) if sales7 > 0 else None,
+    }
+
+    budget_info = {
+        "daily_budget": budget,
+        "spend_today": spend_today,
+        "utilization": util,
+        "recommendation": budget_rec,
+        "recommended_budget": budget_recommended,
+    }
+
+    # Keywords
+    kw_groups = d7.groupby(["keyword", "match_type"])
+    keywords_list = []
+    for (kw, mt), grp in kw_groups:
+        ks7 = round(grp["spend"].sum(), 2)
+        ko7 = int(grp["orders"].sum())
+        kc7 = int(grp["clicks"].sum())
+        ki7 = int(grp["impressions"].sum())
+        ksales7 = grp["sales"].sum()
+        kbid = grp["bid"].iloc[-1] if "bid" in grp.columns else 0
+        ktos = grp["top_of_search_pct"].mean() if "top_of_search_pct" in grp.columns else None
+
+        kw_rec = None
+        for r in recs:
+            if r.campaign == cname and r.keyword == kw:
+                kw_rec = _rec_to_dict(r)
+                break
+
+        keywords_list.append({
+            "keyword": kw,
+            "match_type": mt,
+            "bid": round(kbid, 2),
+            "impressions_7d": ki7,
+            "clicks_7d": kc7,
+            "spend_7d": ks7,
+            "orders_7d": ko7,
+            "cpa_7d": _safe_cpa(ks7, ko7),
+            "acos_7d": round((ks7 / ksales7) * 100, 2) / 100 if ksales7 > 0 else None,
+            "top_of_search_pct": round(ktos, 2) if ktos is not None else None,
+            "recommendation": kw_rec,
+            "health": _health(_safe_cpa(ks7, ko7), target_cpa),
+        })
+
+    # Daily performance
+    daily_perf = cst.groupby("date").agg(
+        spend=("spend", "sum"), sales=("sales", "sum"), orders=("orders", "sum")
+    ).reset_index()
+    daily_perf["date"] = daily_perf["date"].dt.strftime("%Y-%m-%d")
+    daily_perf = daily_perf.round(2).to_dict(orient="records")
+
+    return {
+        "campaign": {
+            "campaign_id": campaign_id,
+            "campaign_name": cname,
+            "campaign_type": camp["campaign_type"],
+            "match_type": camp["match_type"],
+            "product_family": pf_short,
+            "status": camp["status"],
+        },
+        "kpis": kpis,
+        "budget": budget_info,
+        "keywords": keywords_list,
+        "daily_performance": daily_perf,
+    }
+
+
+def get_keyword_detail(campaign_id: str, keyword: str) -> Optional[dict]:
+    _ensure_cache()
+    st_df = _cache["st_df"]
+    campaigns_df = _cache["campaigns_df"]
+    recs = _cache["recommendations"]
+    targets_raw = _cache["targets_raw"]
+    today = _cache["today"]
+
+    camp_row = campaigns_df[campaigns_df["campaign_id"] == campaign_id]
+    if camp_row.empty:
+        return None
+    camp = camp_row.iloc[0]
+    cname = camp["campaign_name"]
+    pf_short = camp["product_family"]
+
+    kw_df = st_df[(st_df["campaign_id"] == campaign_id) & (st_df["keyword"] == keyword)]
+    if kw_df.empty:
+        return None
+
+    pf_families = targets_raw.get("product_families", {})
+    target_cpa = 10.0
+    pf_display = pf_short
+    for pfd, cfg in pf_families.items():
+        short = pfd.split("(")[0].strip() if "(" in pfd else pfd
+        if short == pf_short or pfd == pf_short:
+            target_cpa = cfg["target_cpa"]
+            pf_display = pfd
+            break
+
+    match_type = kw_df["match_type"].iloc[0]
+    current_bid = kw_df["bid"].iloc[-1] if "bid" in kw_df.columns else 0
+    tos = kw_df["top_of_search_pct"].mean() if "top_of_search_pct" in kw_df.columns else None
+
+    is_protected = any(bt in keyword.lower() for bt in ["dr brace", "drbrace"])
+
+    # Waterfall layers
+    def layer(subset, label):
+        c = int(subset["clicks"].sum())
+        s = round(subset["spend"].sum(), 2)
+        o = int(subset["orders"].sum())
+        sl = subset["sales"].sum()
+        cpa = _safe_cpa(s, o)
+        acos = round(s / sl, 2) if sl > 0 else None
+        # Determine status
+        if o == 0 and c >= 2:
+            status, reason = "flagged", f"{c} clicks, 0 orders"
+        elif cpa and cpa > target_cpa:
+            status, reason = "warning", f"CPA ${cpa} above target ${target_cpa}"
+        elif cpa and cpa <= target_cpa:
+            status, reason = "good", f"CPA ${cpa} within target"
+        elif o == 0 and c < 2:
+            status, reason = "insufficient_data", "Not enough data"
+        else:
+            status, reason = "review", "Needs review"
+        return {"clicks": c, "spend": s, "orders": o, "cpa": cpa, "acos": acos, "status": status, "reason": reason}
+
+    d1 = kw_df[kw_df["date"] >= today]
+    d7 = kw_df[kw_df["date"] >= today - timedelta(days=7)]
+    d30 = kw_df[kw_df["date"] >= today - timedelta(days=30)]
+
+    waterfall = {
+        "layer_1d": layer(d1, "1d"),
+        "layer_7d": layer(d7, "7d"),
+        "layer_30d": layer(d30, "30d"),
+        "layer_lifetime": layer(kw_df, "lifetime"),
+    }
+
+    # Find recommendation
+    kw_rec = None
+    for r in recs:
+        if r.campaign == cname and r.keyword == keyword:
+            kw_rec = _rec_to_dict(r)
+            break
+
+    # Daily data
+    daily = kw_df.groupby("date").agg(
+        spend=("spend", "sum"), clicks=("clicks", "sum"), orders=("orders", "sum")
     ).reset_index()
     daily["date"] = daily["date"].dt.strftime("%Y-%m-%d")
     daily = daily.round(2).to_dict(orient="records")
 
     return {
+        "keyword": keyword,
         "campaign_id": campaign_id,
-        "campaign_name": camp["campaign_name"],
-        "product_family": camp["product_family"],
-        "campaign_type": camp["campaign_type"],
-        "match_type": camp["match_type"],
-        "status": camp["status"],
-        "daily_budget": float(camp["daily_budget"]),
-        **metrics,
-        "daily": daily,
+        "campaign_name": cname,
+        "product_family": pf_display,
+        "match_type": match_type,
+        "current_bid": round(current_bid, 2),
+        "target_cpa": target_cpa,
+        "is_protected": is_protected,
+        "top_of_search_pct": round(tos, 2) if tos is not None else None,
+        "waterfall": waterfall,
+        "recommendation": kw_rec,
+        "daily_data": daily,
     }
 
 
-# ── Products (drill-down) ─────────────────────────────────────
+def get_analytics(product_family: str = "all") -> dict:
+    _ensure_cache()
+    st_df = _cache["st_df"]
+    targets_raw = _cache["targets_raw"]
 
-def get_products(portfolio=None, start_date=None, end_date=None):
-    """Return product families with aggregated metrics, optionally filtered by portfolio."""
-    _ensure()
-    st = _cache["st"]
-    sd, ed = _default_dates(start_date, end_date)
-    period = st[(st["date"] >= sd) & (st["date"] <= ed)]
-
-    # portfolio param filters by product_family (portfolio == product_family in this data model)
-    pf_names = list(_cache["targets"].keys())
-    if portfolio:
-        pf_names = [p for p in pf_names if p == portfolio]
-
-    results = []
-    for pf_name in pf_names:
-        pf_data = period[period["product_family"] == pf_name]
-        metrics = _agg(pf_data)
-        cpa = round(metrics["spend"] / metrics["orders"], 2) if metrics["orders"] > 0 else None
-        target = _cache["targets"].get(pf_name, {})
-        results.append({
-            "product_family": pf_name,
-            **metrics,
-            "cpa": cpa,
-            "target_cpa": target.get("target_cpa"),
-            "target_acos": target.get("target_acos"),
-        })
-
-    results.sort(key=lambda x: x.get("sales") or 0, reverse=True)
-    return results
-
-
-# ── Keywords (drill-down) ────────────────────────────────────
-
-def get_campaign_keywords(campaign_id, start_date=None, end_date=None):
-    """Return keyword-level metrics for a specific campaign."""
-    _ensure()
-    st = _cache["st"]
-    camps = _cache["camps"]
-
-    camp_row = camps[camps["campaign_id"] == campaign_id]
-    if camp_row.empty:
-        return None
-    camp = camp_row.iloc[0]
-    pf_name = camp["product_family"]
-
-    sd, ed = _default_dates(start_date, end_date)
-    cst = st[(st["campaign_id"] == campaign_id) & (st["date"] >= sd) & (st["date"] <= ed)]
-
-    groups = cst.groupby(["keyword", "match_type"])
-    results = []
-    for (kw, mt), grp in groups:
-        metrics = _agg(grp)
-        cpa = round(metrics["spend"] / metrics["orders"], 2) if metrics["orders"] > 0 else None
-        # Get latest bid
-        latest = grp.sort_values("date").iloc[-1]
-        results.append({
-            "keyword": kw,
-            "match_type": mt,
-            "bid": float(latest["bid"]) if "bid" in latest.index else None,
-            **metrics,
-            "cpa": cpa,
-            "target_cpa": _target_cpa(pf_name),
-        })
-
-    results.sort(key=lambda x: x.get("spend") or 0, reverse=True)
-    return {
-        "campaign_id": campaign_id,
-        "campaign_name": camp["campaign_name"],
-        "product_family": pf_name,
-        "keywords": results,
-    }
-
-
-# ── Targeting ────────────────────────────────────────────────
-
-def get_targeting(portfolio, campaign_id, start_date, end_date):
-    _ensure()
-    st = _cache["st"]
-    today = _cache["today"]
-    sd, ed = _default_dates(start_date, end_date)
-
-    df = st.copy()
-    if portfolio:
-        df = df[df["product_family"] == portfolio]
-    if campaign_id:
-        df = df[df["campaign_id"] == campaign_id]
-
-    # Group by keyword + match_type + campaign
-    groups = df.groupby(["keyword", "match_type", "campaign_name", "product_family"])
-
-    results = []
-    for (kw, mt, cname, pf), grp in groups:
-        target_acos = _target_acos(pf)
-
-        def make_bucket(subset):
-            c = int(subset["clicks"].sum())
-            s = round(float(subset["spend"].sum()), 2)
-            o = int(subset["orders"].sum())
-            sl = round(float(subset["sales"].sum()), 2)
-            imp = int(subset["impressions"].sum())
-            acos = round(s / sl * 100, 2) if sl > 0 else None
-            return {"clicks": c, "spend": s, "orders": o, "sales": sl, "acos": acos, "impressions": imp}
-
-        d1 = grp[grp["date"] >= today]
-        d7 = grp[grp["date"] >= today - timedelta(days=6)]
-        d30 = grp[grp["date"] >= today - timedelta(days=29)]
-
-        b1 = make_bucket(d1)
-        b7 = make_bucket(d7)
-        b30 = make_bucket(d30)
-        blife = make_bucket(grp)
-
-        # Flag logic
-        flag = "ok"
-        if b1["clicks"] >= 2 and b1["orders"] == 0:
-            flag = "danger"
-        elif b7["acos"] is not None and b7["acos"] > target_acos * 1.2:
-            flag = "warning"
-
-        # Bid
-        current_bid = round(float(grp["bid"].iloc[-1]), 2) if "bid" in grp.columns and len(grp) > 0 else 0.0
-        suggested_bid = current_bid
-
-        # Recommendation
-        rec = "none"
-        rec_reason = ""
-
-        if blife["clicks"] >= 4 and blife["spend"] >= 7 and blife["orders"] == 0:
-            rec = "add_negative"
-            rec_reason = f"{blife['clicks']} clicks, ${blife['spend']} spend, 0 orders lifetime"
-            flag = "danger"
-        elif flag == "danger":
-            rec = "reduce_bid"
-            change = min(0.05, current_bid * 0.1) if current_bid > 0 else 0.02
-            suggested_bid = round(max(0.02, current_bid - change), 2)
-            rec_reason = f"Yesterday: {b1['clicks']} clicks, 0 orders"
-        elif flag == "warning" and b30["acos"] is not None and b30["acos"] > target_acos:
-            rec = "reduce_bid"
-            change = min(0.05, 0.02)
-            suggested_bid = round(max(0.02, current_bid - change), 2)
-            rec_reason = f"7d ACoS {b7['acos']}% > target {target_acos}%"
-        elif b30["orders"] > 0 and b30["acos"] is not None and b30["acos"] < target_acos * 0.7:
-            rec = "increase_bid"
-            change = min(0.05, 0.02)
-            suggested_bid = round(current_bid + change, 2)
-            rec_reason = f"30d ACoS {b30['acos']}% well below target {target_acos}%"
-
-        results.append({
-            "keyword": kw,
-            "match_type": mt,
-            "campaign_name": cname,
-            "product_family": pf,
-            "day1": b1,
-            "day7": b7,
-            "day30": b30,
-            "lifetime": blife,
-            "flag": flag,
-            "recommendation": rec,
-            "recommendation_reason": rec_reason,
-            "current_bid": current_bid,
-            "suggested_bid": suggested_bid,
-        })
-
-    return results
-
-
-# ── Search Terms ─────────────────────────────────────────────
-
-def get_search_terms(portfolio, campaign_id, start_date, end_date, min_clicks):
-    _ensure()
-    st = _cache["st"]
-    sd, ed = _default_dates(start_date, end_date)
-
-    df = st[(st["date"] >= sd) & (st["date"] <= ed)]
-    if portfolio:
-        df = df[df["product_family"] == portfolio]
-    if campaign_id:
-        df = df[df["campaign_id"] == campaign_id]
-
-    # Also compute lifetime for negative analysis
-    full = st.copy()
-    if portfolio:
-        full = full[full["product_family"] == portfolio]
-    if campaign_id:
-        full = full[full["campaign_id"] == campaign_id]
-
-    lifetime = full.groupby(["search_term", "keyword", "match_type", "campaign_name", "product_family"]).agg(
-        lt_clicks=("clicks", "sum"), lt_spend=("spend", "sum"), lt_orders=("orders", "sum"), lt_sales=("sales", "sum")
-    ).reset_index()
-
-    period = df.groupby(["search_term", "keyword", "match_type", "campaign_name", "product_family"]).agg(
-        clicks=("clicks", "sum"), impressions=("impressions", "sum"), spend=("spend", "sum"),
-        orders=("orders", "sum"), sales=("sales", "sum")
-    ).reset_index()
-
-    merged = period.merge(lifetime, on=["search_term", "keyword", "match_type", "campaign_name", "product_family"], how="left")
-
-    mc = min_clicks or 0
-    merged = merged[merged["clicks"] >= mc]
-
-    results = []
-    for _, r in merged.iterrows():
-        pf = r["product_family"]
-        target = _target_acos(pf)
-        spend = float(r["spend"])
-        clicks = int(r["clicks"])
-        impressions = int(r["impressions"])
-        orders = int(r["orders"])
-        sales = float(r["sales"])
-        acos = round(spend / sales * 100, 2) if sales > 0 else None
-        ctr = round(clicks / impressions * 100, 2) if impressions > 0 else None
-        cvr = round(orders / clicks * 100, 2) if clicks > 0 else None
-
-        lt_clicks = int(r["lt_clicks"])
-        lt_spend = float(r["lt_spend"])
-        lt_orders = int(r["lt_orders"])
-        lt_sales = float(r["lt_sales"])
-        lt_acos = round(lt_spend / lt_sales * 100, 2) if lt_sales > 0 else None
-
-        is_neg = False
-        neg_reason = None
-        if lt_clicks >= 4 and lt_spend >= 7 and lt_orders == 0:
-            is_neg = True
-            neg_reason = f"{lt_clicks} clicks, ${round(lt_spend,2)} spend, 0 orders lifetime"
-        elif lt_acos is not None and lt_acos > target * 2:
-            is_neg = True
-            neg_reason = f"Lifetime ACoS {lt_acos}% > 2x target {target}%"
-
-        if orders > 0 and acos is not None:
-            perf = "profitable" if acos <= target else "unprofitable"
-            if abs(acos - target) < 3:
-                perf = "break_even"
-        elif orders == 0 and clicks > 0:
-            perf = "no_data"
+    if product_family != "all":
+        # Filter
+        pf_families = targets_raw.get("product_families", {})
+        matched_short = None
+        for pfd in pf_families:
+            short = pfd.split("(")[0].strip() if "(" in pfd else pfd
+            if product_family.lower() in pfd.lower() or pfd.lower() in product_family.lower() or product_family.lower() == short.lower():
+                matched_short = short
+                break
+        if matched_short:
+            df = st_df[st_df["product_family"] == matched_short]
         else:
-            perf = "no_data"
-
-        results.append({
-            "search_term": r["search_term"],
-            "keyword": r["keyword"],
-            "match_type": r["match_type"],
-            "campaign_name": r["campaign_name"],
-            "product_family": pf,
-            "clicks": clicks,
-            "impressions": impressions,
-            "spend": round(spend, 2),
-            "orders": orders,
-            "sales": round(sales, 2),
-            "acos": acos,
-            "ctr": ctr,
-            "cvr": cvr,
-            "is_negative_candidate": is_neg,
-            "negative_reason": neg_reason,
-            "performance": perf,
-        })
-
-    return results
-
-
-# ── Recommendations ──────────────────────────────────────────
-
-# Action type mapping from simple names to Rule Engine v2 ActionType strings
-_ACTION_TYPE_MAP = {
-    "add_negative": "NEGATIVE_CANDIDATE",
-    "reduce_bid": "BID_DOWN",
-    "increase_bid": "BID_UP",
-}
-
-# Priority to confidence level mapping
-_PRIORITY_CONFIDENCE_MAP = {
-    "high": "high",
-    "medium": "medium",
-    "low": "low",
-}
-
-# Priority to severity mapping
-_PRIORITY_SEVERITY_MAP = {
-    "high": "critical",
-    "medium": "warning",
-    "low": "info",
-}
-
-
-def _compute_waterfall_agreement(metrics: dict, action_type: str) -> int:
-    """Compute how many waterfall layers (1d, 7d, 30d, lifetime) agree on the action."""
-    if not isinstance(metrics, dict):
-        return 1
-
-    layers = []
-    for key in ["day1", "day7", "day30", "lifetime"]:
-        bucket = metrics.get(key)
-        if bucket and isinstance(bucket, dict):
-            layers.append(bucket)
-
-    if not layers:
-        # For search_term level recs, metrics is {clicks, spend, orders}
-        return 2 if action_type == "NEGATIVE_CANDIDATE" else 1
-
-    agreement = 0
-    for bucket in layers:
-        clicks = bucket.get("clicks", 0)
-        orders = bucket.get("orders", 0)
-        spend = bucket.get("spend", 0)
-        acos = bucket.get("acos")
-
-        if clicks < 2 and spend < 1:
-            continue  # no data
-
-        if action_type == "NEGATIVE_CANDIDATE":
-            if orders == 0 and clicks >= 2:
-                agreement += 1
-        elif action_type == "BID_DOWN":
-            if acos is not None and acos > 0:
-                agreement += 1
-        elif action_type == "BID_UP":
-            if acos is not None:
-                agreement += 1
-
-    return min(agreement, 4)
-
-
-def _determine_time_layer(metrics: dict) -> str:
-    """Determine the primary time layer for this recommendation."""
-    if not isinstance(metrics, dict):
-        return "7d"
-    if "lifetime" in metrics:
-        return "lifetime"
-    return "7d"
-
-
-def _enrich_recommendation(rec: dict) -> dict:
-    """Add Rule Engine v2 fields to a recommendation dict."""
-    raw_type = rec.get("type", "")
-    action = _ACTION_TYPE_MAP.get(raw_type, "MANUAL_REVIEW")
-    priority = rec.get("priority", "medium")
-    confidence_level = _PRIORITY_CONFIDENCE_MAP.get(priority, "medium")
-    severity = _PRIORITY_SEVERITY_MAP.get(priority, "warning")
-    metrics = rec.get("metrics", {})
-    waterfall_agreement = _compute_waterfall_agreement(metrics, action)
-    is_learning = False
-    time_layer = _determine_time_layer(metrics)
-
-    # Override confidence based on waterfall agreement
-    if waterfall_agreement >= 4:
-        confidence_level = "high"
-    elif waterfall_agreement >= 2:
-        confidence_level = "medium"
+            df = st_df
     else:
-        confidence_level = "low"
+        df = st_df
 
-    rec["action"] = action
-    rec["confidence_level"] = confidence_level
-    rec["waterfall_agreement"] = waterfall_agreement
-    rec["is_learning"] = is_learning
-    rec["severity"] = severity
-    rec["time_layer"] = time_layer
-    return rec
-
-
-def get_recommendations(portfolio, level, limit):
-    _ensure()
-    limit = limit or 50
-
-    if level == "search_term":
-        items = get_search_terms(portfolio, None, None, None, 1)
-        recs = []
-        for it in items:
-            if it["is_negative_candidate"]:
-                recs.append({
-                    "type": "add_negative",
-                    "target": it["search_term"],
-                    "campaign": it["campaign_name"],
-                    "product_family": it["product_family"],
-                    "reason": it["negative_reason"],
-                    "metrics": {"clicks": it["clicks"], "spend": it["spend"], "orders": it["orders"]},
-                    "current_value": None,
-                    "suggested_value": None,
-                    "impact_estimate": f"Save ~${round(it['spend'] / 7, 2)}/day" if it["spend"] > 0 else None,
-                    "priority": "high" if it["spend"] >= 14 else "medium",
-                })
-        recs.sort(key=lambda x: x["metrics"]["spend"], reverse=True)
-        recs = recs[:limit]
-        return [_enrich_recommendation(r) for r in recs]
-    else:
-        # targeting level
-        items = get_targeting(portfolio, None, None, None)
-        recs = []
-        for it in items:
-            if it["recommendation"] == "none":
-                continue
-            prio = "high" if it["flag"] == "danger" else ("medium" if it["flag"] == "warning" else "low")
-            daily_spend = it["day7"]["spend"] / 7 if it["day7"]["spend"] > 0 else 0
-
-            # Detect learning mode: less than 100 lifetime clicks
-            lt_clicks = it["lifetime"]["clicks"] if "lifetime" in it else 0
-            is_learning_kw = lt_clicks < 100
-
-            rec = {
-                "type": it["recommendation"],
-                "target": it["keyword"],
-                "campaign": it["campaign_name"],
-                "product_family": it["product_family"],
-                "reason": it["recommendation_reason"],
-                "metrics": {
-                    "day1": it["day1"],
-                    "day7": it["day7"],
-                    "day30": it["day30"],
-                    "lifetime": it["lifetime"],
-                },
-                "current_value": it["current_bid"],
-                "suggested_value": it["suggested_bid"],
-                "impact_estimate": f"Save ~${round(daily_spend * 0.2, 2)}/day" if it["recommendation"] == "reduce_bid" else None,
-                "priority": prio,
-            }
-            enriched = _enrich_recommendation(rec)
-
-            # Override is_learning for targeting-level recs
-            if is_learning_kw:
-                enriched["is_learning"] = True
-                if enriched["action"] not in ("NEGATIVE_CANDIDATE",):
-                    enriched["action"] = "LEARNING"
-                    enriched["severity"] = "info"
-
-            recs.append(enriched)
-        recs.sort(key=lambda x: {"high": 0, "medium": 1, "low": 2}[x.get("priority", "low")])
-        return recs[:limit]
-
-
-# ── Saved Views ──────────────────────────────────────────────
-
-def _load_views() -> List[dict]:
-    if VIEWS_PATH.exists():
-        with open(VIEWS_PATH) as f:
-            return json.load(f)
-    return []
-
-
-def _save_views(views: List[dict]):
-    with open(VIEWS_PATH, "w") as f:
-        json.dump(views, f, indent=2)
-
-
-def list_views():
-    return _load_views()
-
-
-def create_view(data: dict) -> dict:
-    views = _load_views()
-    vid = f"view-{int(time.time() * 1000)}"
-    entry = {"id": vid, **data}
-    views.append(entry)
-    _save_views(views)
-    return entry
-
-
-def delete_view(view_id: str) -> bool:
-    views = _load_views()
-    new = [v for v in views if v.get("id") != view_id]
-    if len(new) == len(views):
-        return False
-    _save_views(new)
-    return True
-
-
-# ── Decision Log ─────────────────────────────────────────────
-
-_decision_log: List[dict] = []
-_decision_counter = 0
-
-
-def create_decision(recommendation_id: str, decision: str) -> dict:
-    """Create a decision record from a recommendation."""
-    global _decision_counter
-    _ensure()
-
-    # Try to find the recommendation to snapshot it
-    all_recs = get_recommendations(portfolio=None, level="targeting", limit=500)
-    snapshot = None
-    for rec in all_recs:
-        rid = rec.get("id", rec.get("keyword", ""))
-        if str(rid) == str(recommendation_id):
-            snapshot = rec
-            break
-
-    if snapshot is None:
-        snapshot = {"id": recommendation_id, "note": "recommendation not found"}
-
-    _decision_counter += 1
-    entry = {
-        "id": f"dec-{_decision_counter}",
-        "recommendation_id": recommendation_id,
-        "keyword": snapshot.get("keyword", ""),
-        "campaign": snapshot.get("campaign", ""),
-        "action": snapshot.get("action", ""),
-        "decision": decision,
-        "decided_at": datetime.utcnow().isoformat() + "Z",
-        "recommendation_snapshot": snapshot,
-    }
-    _decision_log.append(entry)
-    return entry
-
-
-def get_decisions(page: int = 1, page_size: int = 50) -> dict:
-    """Return paginated decision history sorted by decided_at desc."""
-    sorted_log = sorted(_decision_log, key=lambda x: x["decided_at"], reverse=True)
-    total = len(sorted_log)
-    start = (page - 1) * page_size
-    end = start + page_size
-    return {
-        "decisions": sorted_log[start:end],
-        "total": total,
-        "page": page,
-        "page_size": page_size,
-    }
-
-
-def delete_decision(decision_id: str) -> bool:
-    """Remove a decision by id. Returns True if found and removed."""
-    global _decision_log
-    before = len(_decision_log)
-    _decision_log = [d for d in _decision_log if d["id"] != decision_id]
-    return len(_decision_log) < before
-
-
-# ── Morning Brief ────────────────────────────────────────────
-
-def get_morning_brief() -> dict:
-    """Return yesterday metrics, week-over-week changes, top recommendations, and alerts."""
-    _ensure()
-    st = _cache["st"]
-    today = _cache["today"]
-
-    # Yesterday
-    yesterday = today - timedelta(days=1)
-    yesterday_df = st[st["date"] == yesterday]
-    yesterday_metrics = _agg(yesterday_df)
-
-    # This week: today-7d to today-1d
-    this_week_start = today - timedelta(days=7)
-    this_week_end = today - timedelta(days=1)
-    this_week_df = st[(st["date"] >= this_week_start) & (st["date"] <= this_week_end)]
-    this_week_metrics = _agg(this_week_df)
-
-    # Previous week: today-14d to today-8d
-    prev_week_start = today - timedelta(days=14)
-    prev_week_end = today - timedelta(days=8)
-    prev_week_df = st[(st["date"] >= prev_week_start) & (st["date"] <= prev_week_end)]
-    prev_week_metrics = _agg(prev_week_df)
-
-    # Week-over-week change percentages
-    wow_change = {}
-    for k in ["sales", "spend", "acos", "orders", "roas"]:
-        cv = this_week_metrics.get(k)
-        pv = prev_week_metrics.get(k)
-        if cv is not None and pv is not None and pv != 0:
-            wow_change[k] = round((cv - pv) / abs(pv) * 100, 2)
-        else:
-            wow_change[k] = None
-
-    # Top recommendations (top 5 by severity)
-    recs = get_recommendations("all", "keyword", 100)
-    severity_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-    sorted_recs = sorted(
-        recs,
-        key=lambda r: severity_order.get(str(r.get("severity", "low")).lower(), 3),
-    )
-    top_recommendations = sorted_recs[:5]
-
-    # Alerts
-    # Campaigns over CPA target
-    camps = _cache["camps"]
-    campaigns_over_cpa = 0
-    for _, camp in camps.iterrows():
-        pf = camp.get("product_family", "")
-        target = _target_cpa(pf)
-        camp_data = st[st["campaign_id"] == camp["campaign_id"]]
-        recent = camp_data[(camp_data["date"] >= this_week_start) & (camp_data["date"] <= this_week_end)]
-        agg = _agg(recent)
-        if agg["orders"] > 0 and agg["spend"] / agg["orders"] > target:
-            campaigns_over_cpa += 1
-
-    # Negative candidates: spend > $7, 0 conversions, clicks > 4
-    neg_df = st[(st["date"] >= this_week_start) & (st["date"] <= this_week_end)]
-    neg_agg = neg_df.groupby("search_term").agg(
-        spend=("spend", "sum"),
-        clicks=("clicks", "sum"),
-        orders=("orders", "sum"),
+    # Daily trend
+    daily = df.groupby("date").agg(
+        spend=("spend", "sum"), sales=("sales", "sum"), orders=("orders", "sum")
     ).reset_index()
-    negative_candidates = neg_agg[
-        (neg_agg["spend"] > 7) & (neg_agg["orders"] == 0) & (neg_agg["clicks"] > 4)
-    ]
-    negative_candidates_count = len(negative_candidates)
+    daily["acos"] = (daily["spend"] / daily["sales"] * 100).round(2).replace([np.inf, -np.inf], 0)
+    daily["date"] = daily["date"].dt.strftime("%Y-%m-%d")
+    daily_trend = daily.round(2).to_dict(orient="records")
 
-    # Top performing keywords (top 5 by sales yesterday)
-    if not yesterday_df.empty:
-        top_kw = yesterday_df.groupby("keyword").agg(
-            sales=("sales", "sum"), orders=("orders", "sum")
-        ).sort_values("sales", ascending=False).head(5)
-        top_performing_keywords = [
-            {"keyword": kw, "sales": round(float(row["sales"]), 2), "orders": int(row["orders"])}
-            for kw, row in top_kw.iterrows()
-        ]
-    else:
-        top_performing_keywords = []
+    # By product
+    by_product = df.groupby("product_family").agg(
+        spend=("spend", "sum"), sales=("sales", "sum"), orders=("orders", "sum")
+    ).reset_index().rename(columns={"product_family": "product_family"})
+    by_product = by_product.round(2).to_dict(orient="records")
+
+    # By campaign type: extract from campaign_name
+    df2 = df.copy()
+    df2["type"] = df2["campaign_name"].str.split("|").str[0].str.strip()
+    by_type = df2.groupby("type").agg(
+        spend=("spend", "sum"), sales=("sales", "sum")
+    ).reset_index().round(2).to_dict(orient="records")
+
+    # Top keywords
+    kw_agg = df.groupby("keyword").agg(
+        spend=("spend", "sum"), orders=("orders", "sum"), sales=("sales", "sum")
+    ).reset_index()
+    kw_agg["acos"] = (kw_agg["spend"] / kw_agg["sales"] * 100).round(2).replace([np.inf, -np.inf], 0)
+    top_kw = kw_agg.nlargest(20, "spend")[["keyword", "spend", "orders", "acos"]].round(2).to_dict(orient="records")
+
+    # ACOS daily
+    acos_daily = daily[["date", "acos"]].copy()
+    acos_daily["target"] = 25.0  # default
+    acos_daily = acos_daily.to_dict(orient="records")
 
     return {
-        "yesterday": {
-            "sales": yesterday_metrics["sales"],
-            "spend": yesterday_metrics["spend"],
-            "acos": yesterday_metrics["acos"],
-            "orders": yesterday_metrics["orders"],
-            "roas": yesterday_metrics["roas"],
-        },
-        "last_week": {
-            "sales": this_week_metrics["sales"],
-            "spend": this_week_metrics["spend"],
-            "acos": this_week_metrics["acos"],
-            "orders": this_week_metrics["orders"],
-            "roas": this_week_metrics["roas"],
-        },
-        "wow_change": wow_change,
-        "top_recommendations": top_recommendations,
-        "alerts": {
-            "campaigns_over_cpa": campaigns_over_cpa,
-            "negative_candidates_count": negative_candidates_count,
-            "top_performing_keywords": top_performing_keywords,
-        },
+        "daily_trend": daily_trend,
+        "by_product": by_product,
+        "by_campaign_type": by_type,
+        "top_keywords": top_kw,
+        "acos_daily": acos_daily,
     }
+
+
+def get_settings() -> dict:
+    return _load_targets()
+
+
+def save_settings(data: dict) -> dict:
+    _save_targets(data)
+    invalidate_cache()
+    return data
+
+
+# Recommendation actions log
+_rec_actions: List[dict] = []
+
+
+def approve_recommendation(rec_id: str, reason: str = "") -> Optional[dict]:
+    _ensure_cache()
+    for r in _cache["recommendations"]:
+        if getattr(r, "_id", None) == rec_id:
+            entry = {"rec_id": rec_id, "action": "approved", "reason": reason, "timestamp": time.time()}
+            _rec_actions.append(entry)
+            return entry
+    return None
+
+
+def reject_recommendation(rec_id: str, reason: str = "") -> Optional[dict]:
+    _ensure_cache()
+    for r in _cache["recommendations"]:
+        if getattr(r, "_id", None) == rec_id:
+            entry = {"rec_id": rec_id, "action": "rejected", "reason": reason, "timestamp": time.time()}
+            _rec_actions.append(entry)
+            return entry
+    return None
+
+
+def get_recommendations(portfolio: Optional[str] = None, action_filter: Optional[str] = None) -> list:
+    """Get all recommendations as dicts, optionally filtered by portfolio and action type."""
+    _ensure_cache()
+    recs = _cache["recommendations"]
+    result = []
+    for r in recs:
+        if r.action == ActionType.STABLE:
+            continue
+        if portfolio and portfolio.lower() != "all" and r.product_family.lower() != portfolio.lower():
+            continue
+        if action_filter and action_filter.lower() != "all" and r.action.value.lower() != action_filter.lower():
+            continue
+        result.append(_rec_to_dict(r))
+    # Sort by confidence_score descending
+    result.sort(key=lambda x: x["confidence_score"], reverse=True)
+    return result

@@ -1,6 +1,5 @@
 """
-Amazon Ads Command Center — FastAPI Backend v2
-Multi-tenant with optional auth (REQUIRE_AUTH env var).
+Amazon Ads Command Center — FastAPI Backend
 """
 
 import json
@@ -13,9 +12,6 @@ from pydantic import BaseModel
 from typing import Optional
 
 from . import data_service
-from .auth.router import router as auth_router
-from .routes.brands import router as brands_router
-from .routes.organizations import router as orgs_router
 
 
 class NumpyEncoder(json.JSONEncoder):
@@ -23,199 +19,123 @@ class NumpyEncoder(json.JSONEncoder):
         if isinstance(obj, (np.integer,)):
             return int(obj)
         if isinstance(obj, (np.floating,)):
-            if np.isnan(obj) or np.isinf(obj):
-                return None
             return float(obj)
         if isinstance(obj, np.ndarray):
             return obj.tolist()
         return super().default(obj)
 
 
-def _json(data):
+def _json_response(data):
     return JSONResponse(content=json.loads(json.dumps(data, cls=NumpyEncoder)))
 
 
-app = FastAPI(title="Amazon Ads Command Center API", version="2.0")
+app = FastAPI(title="Command Center API")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "*"],
+    allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# ── Multi-tenant routers ─────────────────────────────────────
-app.include_router(auth_router)
-app.include_router(brands_router)
-app.include_router(orgs_router)
+
+# ── Request/Response models ───────────────────────────────────
+
+class RecommendationAction(BaseModel):
+    reason: str = ""
 
 
-# ── Health ────────────────────────────────────────────────────
+# ── Endpoints ─────────────────────────────────────────────────
+
+@app.get("/api/portfolio")
+def portfolio():
+    """Portfolio overview with KPIs and product summaries."""
+    try:
+        return _json_response(data_service.get_portfolio())
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/products/{product_family}")
+def product_detail(product_family: str):
+    """Product detail with campaigns, recommendations, and daily performance."""
+    result = data_service.get_product_detail(product_family)
+    if result is None:
+        raise HTTPException(status_code=404, detail=f"Product family '{product_family}' not found")
+    return _json_response(result)
+
+
+@app.get("/api/campaigns/{campaign_id}")
+def campaign_detail(campaign_id: str):
+    """Campaign detail with keywords, budget info, and daily performance."""
+    result = data_service.get_campaign_detail(campaign_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail=f"Campaign '{campaign_id}' not found")
+    return _json_response(result)
+
+
+@app.get("/api/keywords/{campaign_id}/{keyword:path}")
+def keyword_detail(campaign_id: str, keyword: str):
+    """Keyword detail with waterfall analysis."""
+    result = data_service.get_keyword_detail(campaign_id, keyword)
+    if result is None:
+        raise HTTPException(status_code=404, detail=f"Keyword '{keyword}' in campaign '{campaign_id}' not found")
+    return _json_response(result)
+
+
+@app.get("/api/analytics")
+def analytics(product_family: str = Query(default="all")):
+    """Chart data for analytics dashboard."""
+    try:
+        return _json_response(data_service.get_analytics(product_family))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/settings")
+def get_settings():
+    """Current targets configuration."""
+    return data_service.get_settings()
+
+
+@app.put("/api/settings")
+def update_settings(data: dict):
+    """Update targets configuration."""
+    try:
+        return data_service.save_settings(data)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/recommendations/{rec_id}/approve")
+def approve_rec(rec_id: str, body: RecommendationAction = RecommendationAction()):
+    """Approve a recommendation."""
+    result = data_service.approve_recommendation(rec_id, body.reason)
+    if result is None:
+        raise HTTPException(status_code=404, detail=f"Recommendation '{rec_id}' not found")
+    return result
+
+
+@app.post("/api/recommendations/{rec_id}/reject")
+def reject_rec(rec_id: str, body: RecommendationAction = RecommendationAction()):
+    """Reject a recommendation."""
+    result = data_service.reject_recommendation(rec_id, body.reason)
+    if result is None:
+        raise HTTPException(status_code=404, detail=f"Recommendation '{rec_id}' not found")
+    return result
+
+
+@app.get("/api/v1/recommendations")
+def list_recommendations(
+    portfolio: str = Query(default="All"),
+    action: str = Query(default="All"),
+):
+    """List all non-stable recommendations with v2 fields."""
+    try:
+        return _json_response(data_service.get_recommendations(portfolio, action))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
-
-
-# ── 1. Portfolios ────────────────────────────────────────────
-
-@app.get("/api/v1/portfolios")
-def portfolios():
-    return _json(data_service.get_portfolios())
-
-
-@app.get("/api/v1/portfolios/summary")
-def portfolios_summary(
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
-    compare_start: Optional[str] = None,
-    compare_end: Optional[str] = None,
-    granularity: str = "daily",
-):
-    return _json(data_service.get_portfolios_summary(start_date, end_date, compare_start, compare_end, granularity))
-
-
-# ── 2. Campaigns ─────────────────────────────────────────────
-
-@app.get("/api/v1/campaigns")
-def campaigns(
-    portfolio: Optional[str] = None,
-    product_family: Optional[str] = None,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
-    compare_start: Optional[str] = None,
-    compare_end: Optional[str] = None,
-    sort_by: str = "spend",
-    sort_dir: str = "desc",
-):
-    return _json(data_service.get_campaigns(portfolio, start_date, end_date, compare_start, compare_end, sort_by, sort_dir, product_family=product_family))
-
-
-@app.get("/api/v1/campaigns/{campaign_id}/summary")
-def campaign_summary(
-    campaign_id: str,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
-):
-    result = data_service.get_campaign_summary(campaign_id, start_date, end_date)
-    if result is None:
-        raise HTTPException(404, f"Campaign '{campaign_id}' not found")
-    return _json(result)
-
-
-# ── 2b. Products (drill-down) ─────────────────────────────────
-
-@app.get("/api/v1/products")
-def products(
-    portfolio: Optional[str] = None,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
-):
-    return _json(data_service.get_products(portfolio, start_date, end_date))
-
-
-# ── 2c. Keywords (drill-down) ────────────────────────────────
-
-@app.get("/api/v1/campaigns/{campaign_id}/keywords")
-def campaign_keywords(
-    campaign_id: str,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
-):
-    result = data_service.get_campaign_keywords(campaign_id, start_date, end_date)
-    if result is None:
-        raise HTTPException(404, f"Campaign '{campaign_id}' not found")
-    return _json(result)
-
-
-# ── 3. Targeting ─────────────────────────────────────────────
-
-@app.get("/api/v1/targeting")
-def targeting(
-    portfolio: Optional[str] = None,
-    campaign_id: Optional[str] = None,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
-):
-    return _json(data_service.get_targeting(portfolio, campaign_id, start_date, end_date))
-
-
-# ── 4. Search Terms ──────────────────────────────────────────
-
-@app.get("/api/v1/search-terms")
-def search_terms(
-    portfolio: Optional[str] = None,
-    campaign_id: Optional[str] = None,
-    start_date: Optional[str] = None,
-    end_date: Optional[str] = None,
-    min_clicks: int = 0,
-):
-    return _json(data_service.get_search_terms(portfolio, campaign_id, start_date, end_date, min_clicks))
-
-
-# ── 5. Recommendations ───────────────────────────────────────
-
-@app.get("/api/v1/recommendations")
-def recommendations(
-    portfolio: Optional[str] = None,
-    level: str = "targeting",
-    limit: int = 50,
-):
-    return _json(data_service.get_recommendations(portfolio, level, limit))
-
-
-# ── 6. Saved Views ───────────────────────────────────────────
-
-@app.get("/api/v1/views")
-def list_views():
-    return _json(data_service.list_views())
-
-
-class ViewCreate(BaseModel):
-    name: str
-    config: dict = {}
-
-
-@app.post("/api/v1/views")
-def create_view(body: ViewCreate):
-    return _json(data_service.create_view(body.dict()))
-
-
-@app.delete("/api/v1/views/{view_id}")
-def delete_view(view_id: str):
-    if not data_service.delete_view(view_id):
-        raise HTTPException(404, f"View '{view_id}' not found")
-    return {"ok": True}
-
-
-# ── 7. Decision Log ──────────────────────────────────────────
-
-# ── 6. Morning Brief ─────────────────────────────────────────
-
-@app.get("/api/v1/morning-brief")
-def morning_brief():
-    return _json(data_service.get_morning_brief())
-
-
-class DecisionCreate(BaseModel):
-    recommendation_id: str
-    decision: str  # 'approved' | 'dismissed'
-
-
-@app.post("/api/v1/decisions")
-def create_decision(body: DecisionCreate):
-    if body.decision not in ("approved", "dismissed"):
-        raise HTTPException(400, "decision must be 'approved' or 'dismissed'")
-    result = data_service.create_decision(body.recommendation_id, body.decision)
-    return _json(result)
-
-
-@app.get("/api/v1/decisions")
-def list_decisions(page: int = 1, page_size: int = 50):
-    return _json(data_service.get_decisions(page, page_size))
-
-
-@app.delete("/api/v1/decisions/{decision_id}")
-def delete_decision(decision_id: str):
-    if not data_service.delete_decision(decision_id):
-        raise HTTPException(404, f"Decision '{decision_id}' not found")
-    return {"ok": True}
