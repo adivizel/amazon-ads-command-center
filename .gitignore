@@ -1,8 +1,17 @@
 __pycache__/
 *.pyc
 .env
+.env.local
+.env.*.local
 node_modules/
 .next/
 *.db
 .DS_Store
 venv/
+*.key
+*.pem
+*.secret
+coverage/
+.nyc_output/
+dist/
+*.log
