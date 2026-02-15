@@ -19,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <FiltersProvider>
           <div className="flex min-h-screen">
             <Sidebar />
-            <main className="flex-1 ml-[240px] p-6">
+            <main className="flex-1 md:ml-16 lg:ml-[260px] p-6 pt-16 md:pt-6">
               <TopBar />
               {children}
             </main>
