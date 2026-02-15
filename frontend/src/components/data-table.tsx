@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useMemo, ReactNode } from "react";
-import { ChevronUp, ChevronDown, ChevronsUpDown, Columns3 } from "lucide-react";
+import { useState, useMemo, ReactNode, useCallback } from "react";
+import { ChevronUp, ChevronDown, ChevronsUpDown, Columns3, ChevronLeft, ChevronRight } from "lucide-react";
 import { ErrorState } from "./error-state";
 
 export interface Column<T> {
@@ -14,7 +14,16 @@ export interface Column<T> {
   render: (row: T, index: number) => ReactNode;
 }
 
-interface DataTableProps<T> {
+interface PaginationProps {
+  pageSize?: number;
+  currentPage?: number;
+  totalItems?: number;
+  onPageChange?: (page: number) => void;
+  onPageSizeChange?: (size: number) => void;
+  pageSizeOptions?: number[];
+}
+
+interface DataTableProps<T> extends PaginationProps {
   columns: Column<T>[];
   data: T[];
   sortKey?: string;
@@ -38,7 +47,18 @@ export function DataTable<T>({
   expandedRow,
   getRowKey,
   emptyMessage = "No data found",
+  pageSize,
+  currentPage,
+  totalItems,
+  onPageChange,
+  onPageSizeChange,
+  pageSizeOptions = [10, 25, 50, 100],
 }: DataTableProps<T>) {
+  const hasPagination = currentPage !== undefined && totalItems !== undefined && onPageChange !== undefined;
+  const effectivePageSize = pageSize ?? 25;
+  const totalPages = hasPagination ? Math.max(1, Math.ceil(totalItems! / effectivePageSize)) : 1;
+  const startItem = hasPagination ? (currentPage! - 1) * effectivePageSize + 1 : 1;
+  const endItem = hasPagination ? Math.min(currentPage! * effectivePageSize, totalItems!) : data.length;
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(
     new Set(columns.filter((c) => c.defaultHidden).map((c) => c.key))
   );
@@ -190,6 +210,84 @@ export function DataTable<T>({
           )}
         </table>
       </div>
+
+      {/* Pagination */}
+      {hasPagination && (
+        <div
+          className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-3 px-3 py-2.5 bg-[rgba(255,255,255,0.04)] border border-white/5 rounded-xl text-sm"
+          data-testid="pagination"
+        >
+          <span className="text-gray-500 text-xs" data-testid="pagination-info">
+            Showing {startItem}-{endItem} of {totalItems} results
+          </span>
+
+          <div className="flex items-center gap-2">
+            {onPageSizeChange && (
+              <select
+                value={effectivePageSize}
+                onChange={(e) => onPageSizeChange(Number(e.target.value))}
+                className="bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-xs text-gray-300 focus:outline-none focus:border-emerald-500/50"
+                data-testid="page-size-select"
+              >
+                {pageSizeOptions.map((size) => (
+                  <option key={size} value={size} className="bg-[#12121a]">
+                    {size} / page
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => onPageChange!(currentPage! - 1)}
+                disabled={currentPage! <= 1}
+                className="p-1.5 rounded-lg border border-white/10 text-gray-400 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                data-testid="pagination-prev"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              {(() => {
+                const pages: (number | string)[] = [];
+                for (let i = 1; i <= totalPages; i++) {
+                  if (i === 1 || i === totalPages || (i >= currentPage! - 1 && i <= currentPage! + 1)) {
+                    pages.push(i);
+                  } else if (pages[pages.length - 1] !== "...") {
+                    pages.push("...");
+                  }
+                }
+                return pages.map((p, idx) =>
+                  p === "..." ? (
+                    <span key={`ellipsis-${idx}`} className="px-1 text-gray-600 text-xs">…</span>
+                  ) : (
+                    <button
+                      key={p}
+                      onClick={() => onPageChange!(p as number)}
+                      className={`min-w-[28px] h-7 rounded-lg text-xs font-medium transition-colors ${
+                        p === currentPage
+                          ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                          : "text-gray-400 hover:text-white hover:bg-white/10 border border-transparent"
+                      }`}
+                      data-testid={`pagination-page-${p}`}
+                    >
+                      {p}
+                    </button>
+                  )
+                );
+              })()}
+
+              <button
+                onClick={() => onPageChange!(currentPage! + 1)}
+                disabled={currentPage! >= totalPages}
+                className="p-1.5 rounded-lg border border-white/10 text-gray-400 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                data-testid="pagination-next"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

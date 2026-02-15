@@ -1,0 +1,32 @@
+
+## 2026-02-15 20:17 - US-004: Create PageHeader and Breadcrumb components
+- Created PageHeader component: title (text-white text-2xl font-bold), subtitle (text-gray-400 text-sm), optional actions slot, optional breadcrumbs
+- Updated Breadcrumb component: Home icon, ChevronRight separators, last item text-white, non-last text-gray-500, Link support
+- mb-8 spacing below header, aria-label for accessibility
+- Files: frontend/src/components/page-header.tsx, frontend/src/components/breadcrumb.tsx, frontend/src/__tests__/page-header.test.ts
+- **Learnings:** import.meta.dirname is undefined in tsx, use fileURLToPath(import.meta.url) instead
+---
+
+## 2026-02-15 20:47 - US-007: Restyle DataTable with premium table styling
+- Updated data-table.tsx: sticky header (bg-[#08080d], border-b border-white/5), alternating rows (bg-white/[0.02])
+- Sort indicators: ChevronUp/Down for active sort (emerald-400), ChevronsUpDown for unsorted columns
+- Header text: text-gray-400 uppercase text-xs; body text: text-gray-300
+- Hover rows: bg-white/[0.04] with transition-colors
+- Horizontal scroll wrapper (overflow-x-auto) for mobile
+- Empty state uses ErrorState component instead of plain text
+- Glassmorphism wrapper: bg-[rgba(255,255,255,0.04)], border-white/5
+- Files: frontend/src/components/data-table.tsx, frontend/src/__tests__/data-table.test.ts (10 tests pass)
+- **Learnings:** Multiple tbody elements are valid HTML5 - useful for keyed row groups with expanded rows
+---
+
+## 2026-02-15 20:57 - US-008: Add pagination to DataTable
+- Added PaginationProps: pageSize, currentPage, totalItems, onPageChange, onPageSizeChange, pageSizeOptions
+- Pagination UI: Previous/Next with ChevronLeft/Right, page number buttons with ellipsis, page size selector
+- Glassmorphism styling: bg-[rgba(255,255,255,0.04)], border-white/5, rounded-xl
+- Shows "Showing X-Y of Z results" text
+- Current page highlighted with emerald-500/20 bg + emerald-400 text
+- Pagination is fully optional - backward compatible (only renders when currentPage+totalItems+onPageChange provided)
+- Default page size: 25
+- Files: frontend/src/components/data-table.tsx, frontend/src/__tests__/data-table-pagination.test.ts
+- **Learnings:** Pagination props extend main interface; use guard pattern (hasPagination) for optional features
+---
