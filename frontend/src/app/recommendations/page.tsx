@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency } from "@/lib/api";
+import { PageHeader } from "@/components/page-header";
+import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { useToast } from "@/components/toast";
 
 interface Recommendation {
   id: string;
@@ -34,8 +37,14 @@ const typeMap: Record<string, string> = {
   "Reduce Bid": "reduce_bid", "Increase Bid": "increase_bid", "Pause": "pause", "Add Negative": "add_negative",
 };
 
+const breadcrumbs = [
+  { label: "Home", href: "/" },
+  { label: "Recommendations" },
+];
+
 export default function RecommendationsPage() {
   const f = useFilters();
+  const toastCtx = useToast();
   const [data, setData] = useState<Recommendation[]>([]);
   const [loading, setLoading] = useState(true);
   const [levelFilter, setLevelFilter] = useState("All");
@@ -56,9 +65,21 @@ export default function RecommendationsPage() {
     ? data
     : data.filter(r => r.type === typeMap[typeFilter]);
 
+  function handleApprove(rec: Recommendation) {
+    toastCtx.toast(`Approved: ${rec.target}`, "success");
+  }
+
+  function handleReject(rec: Recommendation) {
+    toastCtx.toast(`Rejected: ${rec.target}`, "warning");
+  }
+
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold">Recommendations</h1>
+      <PageHeader
+        title="Recommendations"
+        subtitle={`${filtered.length} actionable recommendations`}
+        breadcrumbs={breadcrumbs}
+      />
 
       <div className="flex items-center gap-3">
         <select
@@ -81,7 +102,7 @@ export default function RecommendationsPage() {
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="h-48 bg-white/[0.03] rounded-xl animate-pulse" />
+            <LoadingSkeleton key={i} variant="card" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
@@ -91,9 +112,7 @@ export default function RecommendationsPage() {
           {filtered.map((rec, i) => (
             <div
               key={rec.id || i}
-              className={`bg-white/[0.03] border rounded-xl p-4 hover:bg-white/[0.05] transition-colors ${
-                priorityStyles[rec.priority]?.includes("border") ? `border ${priorityStyles[rec.priority].split(" ").find(c => c.startsWith("border-"))}` : "border-white/[0.06]"
-              }`}
+              className="bg-[rgba(255,255,255,0.04)] border border-white/5 rounded-2xl p-4 hover:scale-[1.02] hover:border-white/10 hover:shadow-[0_0_20px_rgba(16,185,129,0.05)] transition-all duration-200"
             >
               {/* Header */}
               <div className="flex items-start justify-between mb-3">
@@ -131,10 +150,21 @@ export default function RecommendationsPage() {
                 <p className="text-[11px] text-white/30 mb-3">Impact: {rec.impact}</p>
               )}
 
-              {/* Apply button */}
-              <button className="w-full py-1.5 text-xs font-medium text-white/30 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg transition-colors cursor-not-allowed">
-                Apply (Coming Soon)
-              </button>
+              {/* Action buttons */}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handleApprove(rec)}
+                  className="flex-1 py-1.5 text-xs font-medium text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 rounded-lg transition-colors"
+                >
+                  Approve
+                </button>
+                <button
+                  onClick={() => handleReject(rec)}
+                  className="flex-1 py-1.5 text-xs font-medium text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 rounded-lg transition-colors"
+                >
+                  Reject
+                </button>
+              </div>
             </div>
           ))}
         </div>

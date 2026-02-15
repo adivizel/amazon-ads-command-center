@@ -30,3 +30,33 @@
 - Files: frontend/src/components/data-table.tsx, frontend/src/__tests__/data-table-pagination.test.ts
 - **Learnings:** Pagination props extend main interface; use guard pattern (hasPagination) for optional features
 ---
+
+## 2026-02-15 21:20 - US-010: Apply PageHeader and breadcrumbs to Dashboard and Portfolios pages
+- Added PageHeader with title "Dashboard", subtitle, and Home breadcrumb to main page
+- Replaced plain h1 with PageHeader component
+- Replaced inline loading skeletons with LoadingSkeleton components (card + table-row variants)
+- Created new /portfolios/[family]/page.tsx with dynamic title, breadcrumbs (Home > Portfolios > [Family])
+- Family page includes KPI cards, DataTable, and loading skeletons
+- Files: frontend/src/app/page.tsx, frontend/src/app/portfolios/[family]/page.tsx, frontend/src/__tests__/page-header-integration.test.ts
+- **Learnings:** Tests use __dirname not import.meta.dirname; `contents` CSS class useful for grid children from wrapper components
+---
+
+## 2026-02-15 21:28 - US-011: Apply PageHeader and styling to Campaigns and Campaign Detail pages
+- Updated campaigns/page.tsx: added PageHeader with breadcrumbs (Home > Campaigns), KPI summary cards, LoadingSkeleton
+- Created campaigns/[id]/page.tsx: campaign detail with dynamic title, full breadcrumb (Home > Campaigns > [Name]), KPI cards, targeting DataTable
+- Campaign list now links to /campaigns/[id] detail page
+- Tests: frontend/src/__tests__/campaigns-page.test.ts (14 pass)
+- Files: frontend/src/app/campaigns/page.tsx, frontend/src/app/campaigns/[id]/page.tsx
+- **Learnings:** node:test uses `import assert from 'node:assert'` not `{ assert } from 'node:test'`; use fileURLToPath for __dirname in ESM
+---
+
+## 2026-02-15 21:37 - US-012: Apply PageHeader and styling to Targeting and Search Terms pages
+- Added PageHeader with breadcrumbs (Home > Targeting, Home > Search Terms) to both pages
+- Added subtitles describing each page's purpose
+- Wrapped table content in glassmorphism card (bg-[rgba(255,255,255,0.04)], border-white/5, rounded-2xl)
+- Replaced plain loading divs with LoadingSkeleton variant="table-row"
+- Added error state with ErrorState component and retry handler
+- Files: frontend/src/app/targeting/page.tsx, frontend/src/app/search-terms/page.tsx
+- Tests: frontend/src/__tests__/targeting-page.test.ts, search-terms-page.test.ts (16 pass)
+- **Learnings:** Pattern consistent with US-010/US-011 — PageHeader + glassmorphism wrapper + LoadingSkeleton + ErrorState
+---
