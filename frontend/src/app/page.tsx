@@ -53,12 +53,14 @@ function healthDot(health: string) {
 export default function PortfolioPage() {
   const [data, setData] = useState<PortfolioData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [granularity, setGranularity] = useState<"daily" | "weekly">("daily");
 
   useEffect(() => {
-    fetchApi<PortfolioData>("/api/portfolio")
+    setData(null);
+    fetchApi<PortfolioData>(`/api/portfolio?granularity=${granularity}`)
       .then(setData)
       .catch((e) => setError(e.message));
-  }, []);
+  }, [granularity]);
 
   if (error) {
     return (
@@ -104,10 +106,29 @@ export default function PortfolioPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Portfolio Overview</h1>
-        <p className="text-muted-foreground text-sm">Real-time performance across all product families</p>
+      {/* Header + Granularity Toggle */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Portfolio Overview</h1>
+          <p className="text-muted-foreground text-sm">
+            {granularity === "daily" ? "Today's" : "This week's"} performance across all product families
+          </p>
+        </div>
+        <div className="flex items-center rounded-xl bg-white/[0.04] border border-white/[0.08] p-1 backdrop-blur-md">
+          {(["daily", "weekly"] as const).map((g) => (
+            <button
+              key={g}
+              onClick={() => setGranularity(g)}
+              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                granularity === g
+                  ? "bg-gradient-to-r from-purple-600/80 to-blue-600/80 text-white shadow-lg shadow-purple-500/20"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {g === "daily" ? "Daily" : "Weekly"}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Morning Brief */}
@@ -135,8 +156,8 @@ export default function PortfolioPage() {
       {/* KPI Strip */}
       <div className="grid grid-cols-5 gap-px bg-border rounded-lg overflow-hidden border border-border">
         {[
-          { label: "Daily Spend", value: fmtCurrency(kpis.total_spend_1d) },
-          { label: "Orders", value: fmtNumber(kpis.total_orders_1d) },
+          { label: granularity === "daily" ? "Daily Spend" : "Weekly Spend", value: fmtCurrency(kpis.total_spend_1d) },
+          { label: granularity === "daily" ? "Orders Today" : "Orders This Week", value: fmtNumber(kpis.total_orders_1d) },
           {
             label: "Avg CPA",
             value: fmtCurrency(kpis.overall_cpa_1d),

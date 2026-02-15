@@ -211,7 +211,7 @@ def _rec_to_dict(rec: Recommendation) -> dict:
 
 # ── Public API ────────────────────────────────────────────────
 
-def get_portfolio() -> dict:
+def get_portfolio(granularity: str = "daily") -> dict:
     _ensure_cache()
     st_df = _cache["st_df"]
     campaigns_df = _cache["campaigns_df"]
@@ -219,11 +219,14 @@ def get_portfolio() -> dict:
     targets_raw = _cache["targets_raw"]
     today = _cache["today"]
 
-    d1 = st_df[st_df["date"] >= today]
+    is_weekly = granularity == "weekly"
+    lookback = timedelta(days=7) if is_weekly else timedelta(days=0)
+
+    d_primary = st_df[st_df["date"] >= today - lookback]
     d7 = st_df[st_df["date"] >= today - timedelta(days=7)]
 
-    total_spend_1d = round(d1["spend"].sum(), 2)
-    total_orders_1d = int(d1["orders"].sum())
+    total_spend_primary = round(d_primary["spend"].sum(), 2)
+    total_orders_primary = int(d_primary["orders"].sum())
     total_spend_7d = d7["spend"].sum()
     total_orders_7d = int(d7["orders"].sum())
 
@@ -231,9 +234,10 @@ def get_portfolio() -> dict:
     non_stable = [r for r in recs if r.severity != Severity.STABLE]
 
     kpis = {
-        "total_spend_1d": total_spend_1d,
-        "total_orders_1d": total_orders_1d,
-        "overall_cpa_1d": _safe_cpa(total_spend_1d, total_orders_1d),
+        "granularity": granularity,
+        "total_spend_1d": total_spend_primary,
+        "total_orders_1d": total_orders_primary,
+        "overall_cpa_1d": _safe_cpa(total_spend_primary, total_orders_primary),
         "overall_cpa_7d": _safe_cpa(total_spend_7d, total_orders_7d),
         "active_campaigns": int(campaigns_df[campaigns_df["status"] == "active"].shape[0]),
         "open_recommendations": len(non_stable),
@@ -251,7 +255,7 @@ def get_portfolio() -> dict:
         pf_st = st_df[st_df["product_family"] == short]
         pf_camps = campaigns_df[campaigns_df["product_family"] == short]
 
-        pf_d1 = pf_st[pf_st["date"] >= today]
+        pf_d1 = pf_st[pf_st["date"] >= today - lookback]
         pf_d7 = pf_st[pf_st["date"] >= today - timedelta(days=7)]
         pf_d30 = pf_st[pf_st["date"] >= today - timedelta(days=30)]
 

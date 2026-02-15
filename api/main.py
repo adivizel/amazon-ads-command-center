@@ -47,10 +47,10 @@ class RecommendationAction(BaseModel):
 # ── Endpoints ─────────────────────────────────────────────────
 
 @app.get("/api/portfolio")
-def portfolio():
+def portfolio(granularity: str = Query(default="daily")):
     """Portfolio overview with KPIs and product summaries."""
     try:
-        return _json_response(data_service.get_portfolio())
+        return _json_response(data_service.get_portfolio(granularity=granularity))
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
