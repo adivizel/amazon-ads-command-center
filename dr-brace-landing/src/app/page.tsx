@@ -3,7 +3,7 @@ import SocialProof from "@/components/SocialProof";
 import PASSection from "@/components/PASSection";
 import Features from "@/components/Features";
 import BeforeAfter from "@/components/BeforeAfter";
-import BundlePricing from "@/components/BundlePricing";
+import PricingSection from "@/components/PricingSection";
 import FAQ from "@/components/FAQ";
 import TrustBadges from "@/components/TrustBadges";
 import Guarantee from "@/components/Guarantee";
@@ -17,7 +17,7 @@ export default function Home() {
       <PASSection />
       <Features />
       <BeforeAfter />
-      <BundlePricing />
+      <PricingSection />
       <FAQ />
       <TrustBadges />
       <Guarantee />
