@@ -2,6 +2,22 @@
 
 @theme inline {
   --font-sans: var(--font-inter);
+
+  /* Design tokens */
+  --background: #08080d;
+  --foreground: #e2e8f0;
+
+  /* Status colors */
+  --color-success: #10b981;
+  --color-success-light: #34d399;
+  --color-warning: #f59e0b;
+  --color-warning-light: #fbbf24;
+  --color-danger: #ef4444;
+  --color-danger-light: #f87171;
+
+  /* Accent gradient endpoints */
+  --color-accent-from: #10b981;
+  --color-accent-to: #14b8a6;
 }
 
 * {
@@ -11,8 +27,52 @@
 }
 
 body {
-  background: #0a0a0f;
-  color: #e2e8f0;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* === Glassmorphism utility === */
+.glass-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 1rem; /* rounded-2xl */
+}
+
+/* === Card hover effect === */
+.glass-card-hover {
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.glass-card-hover:hover {
+  transform: scale(1.02);
+  border-color: rgba(16, 185, 129, 0.3);
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.1);
+}
+
+/* === Text hierarchy helpers === */
+.text-heading {
+  color: #ffffff;
+}
+.text-body {
+  color: #d1d5db; /* gray-300 */
+}
+.text-secondary {
+  color: #6b7280; /* gray-500 */
+}
+
+/* === Status text === */
+.text-success {
+  color: var(--color-success);
+}
+.text-warning {
+  color: var(--color-warning);
+}
+.text-danger {
+  color: var(--color-danger);
+}
+
+/* === Gradient accent === */
+.gradient-accent {
+  background: linear-gradient(135deg, var(--color-accent-from), var(--color-accent-to));
 }
 
 /* Scrollbar */
