@@ -231,6 +231,16 @@ def get_budget_pacing():
     return _json_response(data_service.get_budget_pacing())
 
 
+@app.get("/api/v1/harvest-candidates")
+def harvest_candidates():
+    return _json_response(data_service.get_harvest_candidates())
+
+
+@app.get("/api/v1/competitor-terms")
+def competitor_terms():
+    return _json_response(data_service.get_competitor_terms())
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok"}

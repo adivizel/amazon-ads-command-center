@@ -1326,3 +1326,104 @@ def get_budget_pacing() -> list:
         })
 
     return results
+
+
+def get_harvest_candidates() -> list:
+    """Identify converting search terms from broad/auto campaigns not yet targeted as exact."""
+    _ensure_cache()
+    st_df = _cache["st_df"]
+    targets_raw = _load_targets()
+
+    agg = st_df.groupby(["search_term", "campaign_name", "match_type", "product_family"]).agg(
+        impressions=("impressions", "sum"),
+        clicks=("clicks", "sum"),
+        spend=("spend", "sum"),
+        orders=("orders", "sum"),
+        sales=("sales", "sum"),
+    ).reset_index()
+
+    broad_auto = agg[agg["match_type"].isin(["broad", "auto"])]
+    exact_terms = set(agg[agg["match_type"] == "exact"]["search_term"].str.lower().unique())
+
+    candidates = broad_auto[
+        (broad_auto["orders"] >= 2) &
+        (~broad_auto["search_term"].str.lower().isin(exact_terms))
+    ].copy()
+
+    candidates["cpa"] = candidates.apply(
+        lambda r: round(r["spend"] / r["orders"], 2) if r["orders"] > 0 else None, axis=1
+    )
+
+    pf_targets = targets_raw.get("product_families", {})
+    defaults = targets_raw.get("defaults", {})
+    default_cpa = defaults.get("target_cpa", 15.0) if defaults else 15.0
+
+    def _good_cpa(row):
+        target = default_cpa
+        for name, cfg in pf_targets.items():
+            short = name.split("(")[0].strip() if "(" in name else name
+            if short == row["product_family"] or name == row["product_family"]:
+                target = cfg.get("target_cpa", default_cpa)
+                break
+        return row["cpa"] is not None and row["cpa"] <= target * 1.5
+
+    candidates = candidates[candidates.apply(_good_cpa, axis=1)]
+    candidates = candidates.sort_values("orders", ascending=False)
+
+    results = []
+    for _, row in candidates.iterrows():
+        suggested_bid = round(row["spend"] / row["clicks"], 2) if row["clicks"] > 0 else 0.75
+        results.append({
+            "search_term": str(row["search_term"]),
+            "campaign": str(row["campaign_name"]),
+            "product_family": str(row["product_family"]),
+            "match_type": str(row["match_type"]),
+            "orders": int(row["orders"]),
+            "clicks": int(row["clicks"]),
+            "spend": round(float(row["spend"]), 2),
+            "sales": round(float(row["sales"]), 2),
+            "cpa": float(row["cpa"]),
+            "suggested_match_type": "exact",
+            "suggested_bid": suggested_bid,
+        })
+
+    return results
+
+
+def get_competitor_terms() -> list:
+    """Search terms with high impressions but low click share — suggests competitor presence."""
+    _ensure_cache()
+    st_df = _cache["st_df"]
+
+    agg = st_df.groupby(["search_term", "campaign_name", "product_family"]).agg(
+        impressions=("impressions", "sum"),
+        clicks=("clicks", "sum"),
+        spend=("spend", "sum"),
+        orders=("orders", "sum"),
+    ).reset_index()
+
+    agg["ctr"] = agg.apply(
+        lambda r: round(r["clicks"] / r["impressions"] * 100, 2) if r["impressions"] > 0 else 0, axis=1
+    )
+
+    imp_threshold = agg["impressions"].quantile(0.75)
+    competitors = agg[
+        (agg["impressions"] >= imp_threshold) &
+        (agg["ctr"] < 0.3)
+    ].sort_values("impressions", ascending=False)
+
+    results = []
+    for _, row in competitors.iterrows():
+        results.append({
+            "search_term": str(row["search_term"]),
+            "campaign": str(row["campaign_name"]),
+            "product_family": str(row["product_family"]),
+            "impressions": int(row["impressions"]),
+            "clicks": int(row["clicks"]),
+            "ctr": float(row["ctr"]),
+            "spend": round(float(row["spend"]), 2),
+            "orders": int(row["orders"]),
+            "competitive_pressure": "high" if row["ctr"] < 0.1 else "medium",
+        })
+
+    return results
