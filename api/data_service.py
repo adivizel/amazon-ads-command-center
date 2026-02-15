@@ -1160,3 +1160,169 @@ def get_products_list(portfolio: str = None) -> list:
         })
 
     return results
+
+
+# ── Anomaly Detection ─────────────────────────────────────────
+
+def get_anomalies() -> list:
+    """Detect anomalies: spend spikes, CPA jumps, impression drops."""
+    _ensure_cache()
+    st_df = _cache["st_df"]
+    today = _cache["today"]
+
+    anomalies = []
+    detected_at = today.isoformat() if hasattr(today, 'isoformat') else str(today)
+
+    # Group by campaign and date for daily aggregates
+    daily = st_df.groupby(["campaign_name", "date"]).agg(
+        spend=("spend", "sum"),
+        impressions=("impressions", "sum"),
+        clicks=("clicks", "sum"),
+        orders=("orders", "sum"),
+    ).reset_index()
+
+    campaigns = daily["campaign_name"].unique()
+
+    for camp in campaigns:
+        camp_data = daily[daily["campaign_name"] == camp].sort_values("date")
+        if len(camp_data) < 2:
+            continue
+
+        latest = camp_data.iloc[-1]
+        # 7-day averages (exclude latest day)
+        hist = camp_data.iloc[:-1].tail(7)
+        if len(hist) == 0:
+            continue
+
+        avg_spend = hist["spend"].mean()
+        avg_impressions = hist["impressions"].mean()
+        avg_orders = hist["orders"].mean()
+        avg_cpa = avg_spend / avg_orders if avg_orders > 0 else None
+
+        latest_spend = float(latest["spend"])
+        latest_impressions = float(latest["impressions"])
+        latest_orders = float(latest["orders"])
+        latest_cpa = latest_spend / latest_orders if latest_orders > 0 else None
+
+        # Spend spike: >2x daily avg
+        if avg_spend > 0 and latest_spend > 2 * avg_spend:
+            change_pct = round((latest_spend - avg_spend) / avg_spend * 100, 1)
+            anomalies.append({
+                "type": "spend_spike",
+                "severity": "high" if change_pct > 200 else "medium",
+                "campaign": str(camp),
+                "metric": "spend",
+                "current_value": round(latest_spend, 2),
+                "baseline_value": round(float(avg_spend), 2),
+                "change_pct": change_pct,
+                "detected_at": detected_at,
+            })
+
+        # CPA jump: >50% vs 7d avg
+        if avg_cpa is not None and latest_cpa is not None and avg_cpa > 0:
+            cpa_change = (latest_cpa - avg_cpa) / avg_cpa * 100
+            if cpa_change > 50:
+                anomalies.append({
+                    "type": "cpa_jump",
+                    "severity": "high" if cpa_change > 100 else "medium",
+                    "campaign": str(camp),
+                    "metric": "cpa",
+                    "current_value": round(latest_cpa, 2),
+                    "baseline_value": round(float(avg_cpa), 2),
+                    "change_pct": round(cpa_change, 1),
+                    "detected_at": detected_at,
+                })
+
+        # Impression drop: >40% vs 7d avg
+        if avg_impressions > 0 and latest_impressions < avg_impressions * 0.6:
+            drop_pct = round((avg_impressions - latest_impressions) / avg_impressions * 100, 1)
+            anomalies.append({
+                "type": "impression_drop",
+                "severity": "high" if drop_pct > 60 else "medium",
+                "campaign": str(camp),
+                "metric": "impressions",
+                "current_value": round(latest_impressions, 2),
+                "baseline_value": round(float(avg_impressions), 2),
+                "change_pct": round(-drop_pct, 1),
+                "detected_at": detected_at,
+            })
+
+    # Sort by severity (high first)
+    severity_order = {"high": 0, "medium": 1, "low": 2}
+    anomalies.sort(key=lambda a: severity_order.get(a["severity"], 9))
+    return anomalies
+
+
+# ── Budget Pacing ─────────────────────────────────────────────
+
+def get_budget_pacing() -> list:
+    """Return per-campaign budget pacing with projections."""
+    _ensure_cache()
+    st_df = _cache["st_df"]
+    campaigns_df = _cache["campaigns_df"]
+    today = _cache["today"]
+
+    today_date = pd.Timestamp(today)
+    day_of_month = today_date.day
+    days_in_month = today_date.days_in_month
+    days_remaining = days_in_month - day_of_month
+
+    # Daily spend per campaign
+    daily = st_df.groupby(["campaign_name", "date"]).agg(
+        spend=("spend", "sum"),
+    ).reset_index()
+
+    results = []
+    for _, camp_row in campaigns_df.iterrows():
+        camp_name = camp_row["campaign_name"]
+        # Use daily_budget if available, else estimate from avg spend
+        daily_budget = float(camp_row["daily_budget"]) if "daily_budget" in camp_row.index and pd.notna(camp_row.get("daily_budget")) else None
+
+        camp_daily = daily[daily["campaign_name"] == camp_name].sort_values("date")
+        if len(camp_daily) == 0:
+            continue
+
+        # Today's spend
+        today_spend_row = camp_daily[camp_daily["date"] == today_date]
+        spent_today = float(today_spend_row["spend"].sum()) if len(today_spend_row) > 0 else 0.0
+
+        # Average daily spend over last 7 days for projection
+        recent = camp_daily.tail(7)
+        avg_daily = float(recent["spend"].mean()) if len(recent) > 0 else 0.0
+
+        # If no daily_budget column, estimate as avg * 1.2
+        if daily_budget is None:
+            daily_budget = round(avg_daily * 1.2, 2) if avg_daily > 0 else 50.0
+
+        # Projected daily = avg of recent spend
+        projected_daily = round(avg_daily, 2)
+
+        # Pacing status
+        if daily_budget > 0:
+            pacing_ratio = projected_daily / daily_budget
+            if pacing_ratio < 0.8:
+                pacing_status = "underpacing"
+            elif pacing_ratio > 1.1:
+                pacing_status = "overpacing"
+            else:
+                pacing_status = "on_track"
+        else:
+            pacing_status = "on_track"
+
+        # Monthly projections
+        month_start = today_date.replace(day=1)
+        month_data = camp_daily[camp_daily["date"] >= month_start]
+        spent_this_month = float(month_data["spend"].sum())
+        projected_monthly = round(spent_this_month + (avg_daily * days_remaining), 2)
+
+        results.append({
+            "campaign": str(camp_name),
+            "daily_budget": round(daily_budget, 2),
+            "spent_today": round(spent_today, 2),
+            "projected_daily": projected_daily,
+            "pacing_status": pacing_status,
+            "days_remaining_in_month": int(days_remaining),
+            "projected_monthly_spend": projected_monthly,
+        })
+
+    return results

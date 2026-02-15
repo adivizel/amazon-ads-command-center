@@ -221,6 +221,16 @@ def delete_decision(decision_id: str):
     return {"ok": True}
 
 
+@app.get("/api/v1/anomalies")
+def get_anomalies():
+    return _json_response(data_service.get_anomalies())
+
+
+@app.get("/api/v1/budget-pacing")
+def get_budget_pacing():
+    return _json_response(data_service.get_budget_pacing())
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
