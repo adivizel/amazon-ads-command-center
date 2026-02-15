@@ -5,6 +5,8 @@ import Link from "next/link";
 import { fetchApi, fmtCurrency, fmtNumber, cpaColorClass } from "@/lib/api";
 import { AlertTriangle, TrendingUp, TrendingDown, ChevronRight } from "lucide-react";
 import { MorningBrief } from "@/components/morning-brief";
+import { AnomalyAlerts } from "@/components/anomaly-alerts";
+import { BudgetPacing } from "@/components/budget-pacing";
 
 interface Product {
   name: string;
@@ -133,6 +135,12 @@ export default function PortfolioPage() {
 
       {/* Morning Brief */}
       <MorningBrief />
+
+      {/* Anomaly Alerts & Budget Pacing */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <AnomalyAlerts />
+        <BudgetPacing />
+      </div>
 
       {/* Alert Banner */}
       {kpis.critical_count > 0 && mostCritical && (
