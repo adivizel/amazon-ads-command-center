@@ -33,3 +33,10 @@ Started: 2026-02-15
 - Files changed: api/data_service.py, api/main.py, tests/test_decisions.py (new)
 - **Learnings:** get_recommendations() requires all 3 positional args (portfolio, level, limit) — no defaults
 ---
+
+## 2026-02-15 - US-003: Add Morning Brief backend — yesterday and weekly summary endpoint
+- Added get_morning_brief() in api/data_service.py: computes yesterday metrics, last_week metrics, wow_change percentages, top 5 recommendations by severity, alerts (campaigns_over_cpa, negative_candidates_count, top_performing_keywords)
+- Added GET /api/v1/morning-brief endpoint in api/main.py
+- Files changed: api/data_service.py, api/main.py, tests/test_morning_brief.py (new, 7 tests)
+- **Learnings:** _agg() returns dict with all standard metrics; _target_cpa() gives per-product-family CPA target; campaigns.csv has campaign_id and product_family columns; search_terms groupby works for negative candidate detection
+---
