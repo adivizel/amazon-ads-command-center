@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency } from "@/lib/api";
+import { Waterfall } from "@/components/waterfall";
+import type { WaterfallAgreement as WaterfallAgreementV2 } from "@/components/waterfall";
 import {
   ArrowRight,
   TrendingDown,
@@ -14,14 +16,25 @@ import {
   GraduationCap,
   Eye,
   CheckCircle,
+  ChevronDown,
 } from "lucide-react";
 
 /* ── Types matching v2 API ─────────────────────────────────── */
 
+interface WaterfallSignalItem {
+  key: string;
+  label: string;
+  signal: "efficient" | "overspend" | "no_data" | "no_conv";
+  spend: number;
+  orders: number;
+}
+
 interface WaterfallAgreement {
+  signals?: WaterfallSignalItem[];
   agreeing: number;
   total: number;
-  layers: string[];
+  dominant?: string;
+  layers?: string[];
 }
 
 interface Recommendation {
@@ -90,7 +103,32 @@ const filterOptions = [
 
 /* ── Waterfall dots component ──────────────────────────────── */
 
+const signalColors: Record<string, string> = {
+  efficient: "bg-emerald-400",
+  overspend: "bg-red-400",
+  no_data: "bg-gray-500",
+  no_conv: "bg-purple-400",
+};
+
 function WaterfallDots({ agreement }: { agreement: WaterfallAgreement }) {
+  const signals = agreement.signals;
+  if (signals) {
+    return (
+      <div className="flex items-center gap-1">
+        {signals.map((s) => (
+          <div
+            key={s.key}
+            className={`w-2.5 h-2.5 rounded-full ${signalColors[s.signal] ?? "bg-white/10"}`}
+            title={`${s.key}: ${s.signal}`}
+          />
+        ))}
+        <span className="text-[10px] text-white/30 ml-1">
+          {agreement.agreeing}/{agreement.total}
+        </span>
+      </div>
+    );
+  }
+  // Fallback for old format
   const labels = ["1d", "7d", "30d", "∞"];
   return (
     <div className="flex items-center gap-1">
@@ -100,7 +138,7 @@ function WaterfallDots({ agreement }: { agreement: WaterfallAgreement }) {
           className={`w-2 h-2 rounded-full ${
             i < agreement.agreeing ? "bg-emerald-400" : "bg-white/10"
           }`}
-          title={`${agreement.layers[i] ?? l} ${i < agreement.agreeing ? "agrees" : "disagrees"}`}
+          title={`${(agreement.layers ?? [])[i] ?? l}`}
         />
       ))}
       <span className="text-[10px] text-white/30 ml-1">
@@ -120,6 +158,7 @@ export default function RecommendationsPage() {
   const [approved, setApproved] = useState<Set<string>>(new Set());
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [selectedForBulk, setSelectedForBulk] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     setLoading(true);
@@ -339,9 +378,25 @@ export default function RecommendationsPage() {
                   </div>
                 )}
 
-                {/* Time layer info */}
-                <div className="text-[10px] text-white/20 mb-4">
-                  Decisive layer: <span className="text-white/40">{rec.time_layer}</span>
+                {/* Time layer info + expandable waterfall */}
+                <div className="mb-4">
+                  <button
+                    onClick={() => setExpanded(prev => {
+                      const next = new Set(prev);
+                      next.has(rec.id) ? next.delete(rec.id) : next.add(rec.id);
+                      return next;
+                    })}
+                    className="flex items-center gap-1.5 text-[10px] text-white/30 hover:text-white/50 transition-colors"
+                  >
+                    <ChevronDown className={`w-3 h-3 transition-transform ${expanded.has(rec.id) ? "rotate-180" : ""}`} />
+                    Waterfall: {rec.time_layer}
+                    <span className="text-white/15">({rec.waterfall_agreement.agreeing}/{rec.waterfall_agreement.total} agree)</span>
+                  </button>
+                  {expanded.has(rec.id) && rec.waterfall_agreement.signals && (
+                    <div className="mt-3">
+                      <Waterfall agreement={rec.waterfall_agreement as WaterfallAgreementV2} />
+                    </div>
+                  )}
                 </div>
 
                 {/* Action Buttons */}

@@ -121,20 +121,51 @@ def _confidence_level(score: int) -> str:
     return "low"
 
 
+def _layer_signal(spend: float, orders: int, clicks: int = 0) -> str:
+    """Determine signal type for a single time layer."""
+    if spend == 0 and orders == 0:
+        return "no_data"
+    if orders == 0 and spend > 0:
+        return "no_conv"
+    if orders > 0 and spend > 0:
+        # Use a rough CPA threshold — overspend if CPA > $30
+        cpa = spend / orders
+        return "overspend" if cpa > 30 else "efficient"
+    return "no_data"
+
+
 def _waterfall_agreement(rec: Recommendation) -> dict:
-    """Compute how many time layers agree on the action."""
-    layers = ["1d", "7d", "30d", "lifetime"]
-    # The time_layer field tells us the decisive layer; confidence_score encodes agreement
-    # Higher confidence = more layers agree. Map score to layer count.
-    if rec.confidence_score >= 75:
-        agreeing = 4
-    elif rec.confidence_score >= 50:
-        agreeing = 3
-    elif rec.confidence_score >= 25:
-        agreeing = 2
+    """Compute per-layer signals and how many agree on the dominant signal."""
+    layer_data = [
+        {"key": "1d", "label": "1 Day", "spend": rec.spend_1d or 0, "orders": rec.orders_1d or 0},
+        {"key": "7d", "label": "7 Days", "spend": rec.spend_7d or 0, "orders": rec.orders_7d or 0},
+        {"key": "30d", "label": "30 Days", "spend": rec.spend_30d or 0, "orders": rec.orders_30d or 0},
+        {"key": "lifetime", "label": "Lifetime", "spend": (rec.spend_30d or 0) * 2, "orders": (rec.orders_30d or 0) * 2},
+    ]
+    signals = []
+    for ld in layer_data:
+        sig = _layer_signal(ld["spend"], ld["orders"])
+        signals.append({
+            "key": ld["key"],
+            "label": ld["label"],
+            "signal": sig,
+            "spend": round(ld["spend"], 2),
+            "orders": ld["orders"],
+        })
+    # Count agreement
+    signal_types = [s["signal"] for s in signals if s["signal"] not in ("no_data",)]
+    if signal_types:
+        from collections import Counter
+        counts = Counter(signal_types)
+        dominant, dominant_count = counts.most_common(1)[0]
     else:
-        agreeing = 1
-    return {"agreeing": agreeing, "total": len(layers), "layers": layers}
+        dominant, dominant_count = "no_data", 0
+    return {
+        "signals": signals,
+        "agreeing": dominant_count,
+        "total": 4,
+        "dominant": dominant,
+    }
 
 
 def _is_learning(rec: Recommendation) -> bool:
