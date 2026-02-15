@@ -1021,6 +1021,106 @@ def get_campaigns_list(
     return results
 
 
+def get_negatives(portfolio: str = None, sort_by: str = "spend") -> list:
+    """Return negative candidates (spend>$7, 0 conversions, clicks>4) with confidence and waterfall data."""
+    _ensure_cache()
+    st_df = _cache["st_df"]
+
+    # Aggregate across all dates per search_term + campaign + product_family
+    agg = st_df.groupby(["search_term", "campaign_name", "product_family", "keyword", "match_type"]).agg(
+        spend=("spend", "sum"),
+        clicks=("clicks", "sum"),
+        impressions=("impressions", "sum"),
+        orders=("orders", "sum"),
+        sales=("sales", "sum"),
+    ).reset_index()
+
+    # Filter: spend > $7, 0 conversions, clicks > 4
+    neg = agg[(agg["spend"] > 7) & (agg["orders"] == 0) & (agg["clicks"] > 4)].copy()
+
+    if portfolio and portfolio != "All":
+        neg = neg[neg["product_family"] == portfolio]
+
+    # Build waterfall-like data per search term using time windows
+    today = _cache["today"]
+    results = []
+    for _, row in neg.iterrows():
+        st_mask = st_df["search_term"] == row["search_term"]
+        st_rows = st_df[st_mask]
+
+        # Time layers
+        d1 = st_rows[st_rows["date"] >= today - timedelta(days=1)]
+        d7 = st_rows[st_rows["date"] >= today - timedelta(days=7)]
+        d30 = st_rows[st_rows["date"] >= today - timedelta(days=30)]
+
+        spend_1d, orders_1d = float(d1["spend"].sum()), int(d1["orders"].sum())
+        spend_7d, orders_7d = float(d7["spend"].sum()), int(d7["orders"].sum())
+        spend_30d, orders_30d = float(d30["spend"].sum()), int(d30["orders"].sum())
+        spend_lt, orders_lt = float(row["spend"]), int(row["orders"])
+
+        # Build waterfall signals
+        layers = [
+            {"key": "1d", "label": "1 Day", "spend": round(spend_1d, 2), "orders": orders_1d},
+            {"key": "7d", "label": "7 Days", "spend": round(spend_7d, 2), "orders": orders_7d},
+            {"key": "30d", "label": "30 Days", "spend": round(spend_30d, 2), "orders": orders_30d},
+            {"key": "lifetime", "label": "Lifetime", "spend": round(spend_lt, 2), "orders": orders_lt},
+        ]
+        signals = []
+        for ld in layers:
+            sig = _layer_signal(ld["spend"], ld["orders"])
+            signals.append({**ld, "signal": sig})
+
+        signal_types = [s["signal"] for s in signals if s["signal"] != "no_data"]
+        if signal_types:
+            from collections import Counter
+            counts = Counter(signal_types)
+            dominant, dominant_count = counts.most_common(1)[0]
+        else:
+            dominant, dominant_count = "no_data", 0
+
+        # Confidence: based on how much data we have
+        data_points = int(row["clicks"])
+        if data_points >= 20:
+            confidence_score = min(90, 50 + data_points)
+        elif data_points >= 10:
+            confidence_score = 40 + data_points
+        else:
+            confidence_score = data_points * 4
+
+        results.append({
+            "search_term": row["search_term"],
+            "keyword": row["keyword"],
+            "match_type": row["match_type"],
+            "campaign_name": row["campaign_name"],
+            "product_family": row["product_family"],
+            "clicks": int(row["clicks"]),
+            "impressions": int(row["impressions"]),
+            "spend": round(float(row["spend"]), 2),
+            "orders": int(row["orders"]),
+            "sales": round(float(row["sales"]), 2),
+            "acos": None,
+            "confidence_score": confidence_score,
+            "confidence_level": _confidence_level(confidence_score),
+            "waterfall_agreement": {
+                "signals": signals,
+                "agreeing": dominant_count,
+                "total": 4,
+                "dominant": dominant,
+            },
+            "negative_reason": f"Spent ${round(float(row['spend']), 2)} with {int(row['clicks'])} clicks and 0 conversions",
+        })
+
+    # Sort
+    if sort_by == "clicks":
+        results.sort(key=lambda x: x["clicks"], reverse=True)
+    elif sort_by == "confidence":
+        results.sort(key=lambda x: x["confidence_score"], reverse=True)
+    else:
+        results.sort(key=lambda x: x["spend"], reverse=True)
+
+    return results
+
+
 def get_products_list(portfolio: str = None) -> list:
     """Return list of product families with aggregated metrics."""
     _ensure_cache()

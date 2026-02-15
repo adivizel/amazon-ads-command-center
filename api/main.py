@@ -165,6 +165,14 @@ def campaign_keywords(campaign_id: str):
     })
 
 
+@app.get("/api/v1/negatives")
+def get_negatives(portfolio: str = "All", sort_by: str = "spend"):
+    return _json_response(data_service.get_negatives(
+        portfolio=portfolio if portfolio != "All" else None,
+        sort_by=sort_by,
+    ))
+
+
 @app.get("/api/v1/morning-brief")
 def morning_brief():
     """Morning brief summary with yesterday metrics, WoW changes, top recs, and alerts."""
