@@ -5,6 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency, fmtNumber, fmtPercent, fmtRoas } from "@/lib/api";
 import { DataTable, Column } from "@/components/data-table";
+import { PageHeader } from "@/components/page-header";
+import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { KpiCard } from "@/components/kpi-card";
 
 interface Campaign {
   id: string;
@@ -150,9 +153,39 @@ function CampaignsInner() {
     },
   ];
 
+  // Compute KPI totals
+  const totals = useMemo(() => {
+    const spend = filtered.reduce((s, r) => s + r.spend, 0);
+    const sales = filtered.reduce((s, r) => s + r.sales, 0);
+    const orders = filtered.reduce((s, r) => s + r.orders, 0);
+    const clicks = filtered.reduce((s, r) => s + r.clicks, 0);
+    const acos = sales > 0 ? (spend / sales) * 100 : 0;
+    const roas = spend > 0 ? sales / spend : 0;
+    return { spend, sales, orders, clicks, acos, roas };
+  }, [filtered]);
+
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">Campaigns</h1>
+    <div className="space-y-6">
+      <PageHeader
+        title="Campaigns"
+        subtitle={`${filtered.length} campaigns across all portfolios`}
+        breadcrumbs={[
+          { label: "Home", href: "/" },
+          { label: "Campaigns" },
+        ]}
+      />
+
+      {/* KPI Cards */}
+      {loading ? (
+        <LoadingSkeleton variant="card" count={4} className="grid grid-cols-2 lg:grid-cols-4 gap-4" />
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <KpiCard label="Total Spend" value={fmtCurrency(totals.spend)} />
+          <KpiCard label="Total Sales" value={fmtCurrency(totals.sales)} />
+          <KpiCard label="Orders" value={fmtNumber(totals.orders)} />
+          <KpiCard label="ACoS" value={fmtPercent(totals.acos)} change={totals.acos <= ACOS_TARGET ? -1 : 1} invertChange />
+        </div>
+      )}
 
       {/* Filters */}
       <div className="flex items-center gap-3">
@@ -174,7 +207,7 @@ function CampaignsInner() {
       </div>
 
       {loading ? (
-        <div className="h-96 bg-white/[0.03] rounded-xl animate-pulse" />
+        <LoadingSkeleton variant="table-row" count={8} />
       ) : (
         <DataTable
           columns={columns}
@@ -182,7 +215,7 @@ function CampaignsInner() {
           sortKey={sortKey}
           sortDir={sortDir}
           onSort={(key, dir) => { setSortKey(key); setSortDir(dir); }}
-          onRowClick={(row) => router.push(`/targeting?campaign_id=${row.id}&portfolio=${encodeURIComponent(row.portfolio)}`)}
+          onRowClick={(row) => router.push(`/campaigns/${row.id}`)}
           rowClassName={(r) => r.orders_7d === 0 ? "bg-red-500/[0.03]" : ""}
           getRowKey={(r) => r.id}
         />
