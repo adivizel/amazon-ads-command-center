@@ -927,3 +927,136 @@ def delete_decision(decision_id: str) -> bool:
     before = len(_decision_log)
     _decision_log = [d for d in _decision_log if d["id"] != decision_id]
     return len(_decision_log) < before
+
+
+# ── Drill-down: campaigns list & products list ────────────────
+
+def get_campaigns_list(
+    start_date: str = None,
+    end_date: str = None,
+    portfolio: str = None,
+    product_family: str = None,
+    sort_by: str = "spend",
+    sort_dir: str = "desc",
+) -> list:
+    """Return flat list of campaigns with aggregated metrics."""
+    _ensure_cache()
+    st_df = _cache["st_df"]
+    campaigns_df = _cache["campaigns_df"]
+    today = _cache["today"]
+
+    # Filter by product_family or portfolio (same thing)
+    pf_filter = product_family or portfolio
+    camps = campaigns_df.copy()
+    if pf_filter and pf_filter != "All":
+        # Try exact match first, then try short name extraction
+        mask = camps["product_family"] == pf_filter
+        if not mask.any():
+            # Try extracting short name from display name like "OKB (Knee Brace)" -> "OKB"
+            short = pf_filter.split("(")[0].strip() if "(" in pf_filter else pf_filter
+            mask = camps["product_family"] == short
+        camps = camps[mask]
+
+    if camps.empty:
+        return []
+
+    # Date range
+    if start_date:
+        try:
+            sd = pd.Timestamp(start_date)
+        except Exception:
+            sd = today - timedelta(days=7)
+    else:
+        sd = today - timedelta(days=7)
+
+    if end_date:
+        try:
+            ed = pd.Timestamp(end_date)
+        except Exception:
+            ed = today
+    else:
+        ed = today
+
+    period = st_df[(st_df["date"] >= sd) & (st_df["date"] <= ed)]
+
+    results = []
+    for _, camp in camps.iterrows():
+        cid = camp["campaign_id"]
+        cst = period[period["campaign_id"] == cid]
+        spend = round(cst["spend"].sum(), 2)
+        clicks = int(cst["clicks"].sum())
+        impressions = int(cst["impressions"].sum())
+        orders = int(cst["orders"].sum())
+        sales = round(cst["sales"].sum(), 2)
+        acos = round((spend / sales) * 100, 2) if sales > 0 else 0
+        roas = round(sales / spend, 2) if spend > 0 else 0
+        ctr = round((clicks / impressions) * 100, 2) if impressions > 0 else 0
+        cvr = round((orders / clicks) * 100, 2) if clicks > 0 else 0
+        cpc = round(spend / clicks, 2) if clicks > 0 else 0
+
+        results.append({
+            "campaign_id": cid,
+            "campaign_name": camp["campaign_name"],
+            "campaign_type": camp["campaign_type"],
+            "product_family": camp["product_family"],
+            "match_type": camp.get("match_type", ""),
+            "spend": spend,
+            "clicks": clicks,
+            "impressions": impressions,
+            "orders": orders,
+            "sales": sales,
+            "acos": acos,
+            "roas": roas,
+            "ctr": ctr,
+            "cvr": cvr,
+            "cpc": cpc,
+            "daily_budget": camp.get("daily_budget", 0),
+            "status": camp.get("status", "unknown"),
+        })
+
+    # Sort
+    reverse = sort_dir == "desc"
+    results.sort(key=lambda x: x.get(sort_by, 0) or 0, reverse=reverse)
+
+    return results
+
+
+def get_products_list(portfolio: str = None) -> list:
+    """Return list of product families with aggregated metrics."""
+    _ensure_cache()
+    st_df = _cache["st_df"]
+    campaigns_df = _cache["campaigns_df"]
+    targets_raw = _cache["targets_raw"]
+    today = _cache["today"]
+
+    pf_families = targets_raw.get("product_families", {})
+    results = []
+
+    for pf_display, pf_cfg in pf_families.items():
+        short = pf_display.split("(")[0].strip() if "(" in pf_display else pf_display
+
+        if portfolio and portfolio != "All" and short != portfolio and pf_display != portfolio:
+            continue
+
+        pf_st = st_df[st_df["product_family"] == short]
+        d7 = pf_st[pf_st["date"] >= today - timedelta(days=7)]
+
+        spend = round(d7["spend"].sum(), 2)
+        orders = int(d7["orders"].sum())
+        sales = round(d7["sales"].sum(), 2)
+        acos = round((spend / sales) * 100, 2) if sales > 0 else 0
+        cpa = _safe_cpa(spend, orders)
+
+        results.append({
+            "product_family": short,
+            "display_name": pf_display,
+            "sales": sales,
+            "spend": spend,
+            "orders": orders,
+            "acos": acos,
+            "cpa": cpa,
+            "target_cpa": pf_cfg["target_cpa"],
+            "campaigns_count": int(campaigns_df[campaigns_df["product_family"] == short].shape[0]),
+        })
+
+    return results

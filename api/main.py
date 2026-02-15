@@ -124,6 +124,47 @@ def reject_rec(rec_id: str, body: RecommendationAction = RecommendationAction())
     return result
 
 
+@app.get("/api/v1/campaigns")
+def list_campaigns(
+    start_date: str = Query(default=None),
+    end_date: str = Query(default=None),
+    portfolio: str = Query(default=None),
+    product_family: str = Query(default=None),
+    sort_by: str = Query(default="spend"),
+    sort_dir: str = Query(default="desc"),
+):
+    """List campaigns with aggregated metrics, filterable by product family."""
+    try:
+        return _json_response(data_service.get_campaigns_list(
+            start_date=start_date, end_date=end_date,
+            portfolio=portfolio, product_family=product_family,
+            sort_by=sort_by, sort_dir=sort_dir,
+        ))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v1/products")
+def list_products(portfolio: str = Query(default=None)):
+    """List product families with aggregated metrics."""
+    try:
+        return _json_response(data_service.get_products_list(portfolio=portfolio))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/v1/campaigns/{campaign_id}/keywords")
+def campaign_keywords(campaign_id: str):
+    """Keywords for a specific campaign."""
+    result = data_service.get_campaign_detail(campaign_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail=f"Campaign '{campaign_id}' not found")
+    return _json_response({
+        "campaign_id": campaign_id,
+        "keywords": result.get("keywords", []),
+    })
+
+
 @app.get("/api/v1/morning-brief")
 def morning_brief():
     """Morning brief summary with yesterday metrics, WoW changes, top recs, and alerts."""

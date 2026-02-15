@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useFilters } from "@/lib/context";
 import { fetchApi, fmtCurrency, fmtNumber, fmtPercent, fmtRoas } from "@/lib/api";
 import { DataTable, Column } from "@/components/data-table";
+import { Breadcrumb } from "@/components/breadcrumb";
 
 interface Campaign {
   campaign_id: string;
@@ -46,13 +47,18 @@ function CampaignsInner() {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [productFamilyFilter, setProductFamilyFilter] = useState("All");
 
   const urlPortfolio = searchParams.get("portfolio");
+  const urlProductFamily = searchParams.get("product_family");
   useEffect(() => {
     if (urlPortfolio && urlPortfolio !== f.portfolio) {
       f.setPortfolio(urlPortfolio);
     }
-  }, [urlPortfolio]);
+    if (urlProductFamily) {
+      setProductFamilyFilter(urlProductFamily);
+    }
+  }, [urlPortfolio, urlProductFamily]);
 
   useEffect(() => {
     setLoading(true);
@@ -69,12 +75,18 @@ function CampaignsInner() {
       .finally(() => setLoading(false));
   }, [f.startDate, f.endDate, f.portfolio, sortKey, sortDir]);
 
+  const productFamilies = useMemo(() => {
+    const families = new Set(data.map(r => r.product_family).filter(Boolean));
+    return ["All", ...Array.from(families).sort()];
+  }, [data]);
+
   const filtered = useMemo(() => {
     let rows = data;
     if (typeFilter !== "All") rows = rows.filter(r => r.campaign_type === typeFilter);
     if (statusFilter !== "All") rows = rows.filter(r => r.status?.toLowerCase() === statusFilter.toLowerCase());
+    if (productFamilyFilter !== "All") rows = rows.filter(r => r.product_family === productFamilyFilter);
     return rows;
-  }, [data, typeFilter, statusFilter]);
+  }, [data, typeFilter, statusFilter, productFamilyFilter]);
 
   const columns: Column<Campaign>[] = [
     {
@@ -166,8 +178,31 @@ function CampaignsInner() {
         <h1 className="text-2xl font-bold tracking-tight">Campaigns</h1>
       </div>
 
+      {/* Breadcrumb */}
+      <Breadcrumb
+        items={[
+          { label: "Portfolio", href: "/" },
+          ...(f.portfolio !== "All"
+            ? [{ label: f.portfolio, href: `/products/${encodeURIComponent(f.portfolio)}` }]
+            : []),
+          { label: "Campaigns" },
+        ]}
+      />
+
       {/* Filter Bar */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 flex-wrap">
+        {/* Product Family Filter */}
+        <select
+          value={productFamilyFilter}
+          onChange={(e) => setProductFamilyFilter(e.target.value)}
+          className="px-3 py-1.5 text-[11px] font-medium rounded-xl bg-white/[0.03] border border-white/[0.08] text-white/70 appearance-none cursor-pointer hover:bg-white/[0.06] transition-all"
+        >
+          {productFamilies.map(pf => (
+            <option key={pf} value={pf} className="bg-[#08080d]">
+              {pf === "All" ? "All Portfolios" : pf}
+            </option>
+          ))}
+        </select>
         <div className="flex items-center gap-1 bg-white/[0.03] rounded-xl p-1">
           {campaignTypes.map(t => (
             <button
@@ -214,7 +249,7 @@ function CampaignsInner() {
           sortKey={sortKey}
           sortDir={sortDir}
           onSort={(key, dir) => { setSortKey(key); setSortDir(dir); }}
-          onRowClick={(row) => router.push(`/targeting?campaign_id=${row.campaign_id}&portfolio=${encodeURIComponent(row.product_family)}`)}
+          onRowClick={(row) => router.push(`/campaigns/${row.campaign_id}`)}
           getRowKey={(r) => r.campaign_id}
         />
       )}
