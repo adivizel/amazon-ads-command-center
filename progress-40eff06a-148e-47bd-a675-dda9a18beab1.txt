@@ -22,3 +22,14 @@ Started: 2026-02-15
 - Files changed: api/data_service.py, tests/test_recommendations.py (new)
 - **Learnings:** data_service.py doesn't use engine/rules.py RuleEngine.run() — it has its own simplified recommendation logic. The v2 fields were added as an enrichment layer on top.
 ---
+
+## 2026-02-15 - US-002: Add Decision Log backend — API endpoint and in-memory store
+- Added in-memory decision log store in api/data_service.py (_decision_log list, _decision_counter)
+- Added create_decision(), get_decisions(), delete_decision() functions
+- Added POST /api/v1/decisions, GET /api/v1/decisions (paginated), DELETE /api/v1/decisions/{id} endpoints in api/main.py
+- DecisionCreate Pydantic model with recommendation_id and decision fields
+- Each decision includes: id, keyword, campaign, action, decision, decided_at, recommendation_snapshot
+- Tests: 8 pytest tests covering all CRUD operations and validation
+- Files changed: api/data_service.py, api/main.py, tests/test_decisions.py (new)
+- **Learnings:** get_recommendations() requires all 3 positional args (portfolio, level, limit) — no defaults
+---
