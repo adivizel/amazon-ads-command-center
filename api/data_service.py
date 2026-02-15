@@ -114,7 +114,39 @@ def get_portfolios():
     return list(_cache["targets"].keys())
 
 
-def get_portfolios_summary(start_date, end_date, compare_start, compare_end):
+def _build_time_series(period: pd.DataFrame, granularity: str) -> list:
+    """Build time_series buckets from a period dataframe, grouped by day or ISO week."""
+    if period.empty:
+        return []
+    if granularity == "weekly":
+        period = period.copy()
+        period["_week"] = period["date"].dt.isocalendar().week.astype(int)
+        period["_year"] = period["date"].dt.isocalendar().year.astype(int)
+        # week_start = Monday of that ISO week
+        period["_period_start"] = period["date"] - pd.to_timedelta(period["date"].dt.weekday, unit="D")
+        grouped = period.groupby("_period_start")
+    else:
+        grouped = period.groupby("date")
+
+    buckets = []
+    for key, grp in sorted(grouped):
+        spend = float(grp["spend"].sum())
+        sales = float(grp["sales"].sum())
+        orders = int(grp["orders"].sum())
+        acos = round(spend / sales * 100, 2) if sales > 0 else None
+        roas = round(sales / spend, 2) if spend > 0 else None
+        buckets.append({
+            "period_start": pd.Timestamp(key).strftime("%Y-%m-%d"),
+            "sales": round(sales, 2),
+            "spend": round(spend, 2),
+            "orders": orders,
+            "acos": acos,
+            "roas": roas,
+        })
+    return buckets
+
+
+def get_portfolios_summary(start_date, end_date, compare_start, compare_end, granularity="daily"):
     _ensure()
     st = _cache["st"]
     sd, ed = _default_dates(start_date, end_date)
@@ -138,7 +170,9 @@ def get_portfolios_summary(start_date, end_date, compare_start, compare_end):
     total_prev = _agg(prev_period) if prev_period is not None else None
     totals = _with_compare(total_cur, total_prev)
 
-    return {"portfolios": portfolios, "totals": totals}
+    time_series = _build_time_series(period, granularity)
+
+    return {"portfolios": portfolios, "totals": totals, "time_series": time_series}
 
 
 # ── Campaigns ────────────────────────────────────────────────

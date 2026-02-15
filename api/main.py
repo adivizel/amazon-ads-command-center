@@ -69,8 +69,9 @@ def portfolios_summary(
     end_date: Optional[str] = None,
     compare_start: Optional[str] = None,
     compare_end: Optional[str] = None,
+    granularity: str = "daily",
 ):
-    return _json(data_service.get_portfolios_summary(start_date, end_date, compare_start, compare_end))
+    return _json(data_service.get_portfolios_summary(start_date, end_date, compare_start, compare_end, granularity))
 
 
 # ── 2. Campaigns ─────────────────────────────────────────────
