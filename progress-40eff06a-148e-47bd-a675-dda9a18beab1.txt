@@ -88,3 +88,13 @@ Started: 2026-02-15
 - Files changed: api/main.py, api/data_service.py, frontend/src/app/page.tsx, tests/test_granularity_toggle.py
 - **Learnings:** The portfolio endpoint already had 7d data for CPA comparison; reused the lookback pattern for weekly aggregation
 ---
+
+## 2026-02-15 16:57 - US-010: Build Decision Log page
+- Created frontend/src/app/decision-log/page.tsx with filter tabs (All/Approved/Dismissed), undo button, dark glassmorphism table
+- Re-added decision backend endpoints (POST/GET/DELETE /api/v1/decisions) to api/main.py and api/data_service.py (were lost in prior commits)
+- Wired Recommendations page approve/dismiss to POST /api/v1/decisions
+- Added Decision Log + Recommendations + Negatives to sidebar navigation
+- 8 pytest tests all passing, build passes with zero errors
+- Files changed: api/main.py, api/data_service.py, frontend/src/app/decision-log/page.tsx, frontend/src/app/recommendations/page.tsx, frontend/src/components/sidebar.tsx, tests/test_decisions.py
+- **Learnings:** Decision backend from US-002 was overwritten by subsequent commits; _ensure() was renamed to _ensure_cache() in data_service.py
+---
