@@ -9,7 +9,7 @@ import json
 import time
 from pathlib import Path
 from typing import Dict, List, Optional, Any
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pandas as pd
 import numpy as np
@@ -863,3 +863,67 @@ def get_recommendations(portfolio: Optional[str] = None, action_filter: Optional
     # Sort by confidence_score descending
     result.sort(key=lambda x: x["confidence_score"], reverse=True)
     return result
+
+
+# ── Decision Log ─────────────────────────────────────────────
+
+_decision_log: List[dict] = []
+_decision_counter = 0
+
+
+def create_decision(recommendation_id: str, decision: str) -> dict:
+    """Create a decision record from a recommendation."""
+    global _decision_counter
+    _ensure_cache()
+
+    # Try to find the recommendation to snapshot it
+    all_recs = get_recommendations(portfolio=None)
+    snapshot = None
+    for rec in all_recs:
+        rid = rec.get("id", rec.get("keyword", ""))
+        if str(rid) == str(recommendation_id):
+            snapshot = rec
+            break
+
+    if snapshot is None:
+        snapshot = {"id": recommendation_id, "note": "recommendation not found"}
+
+    _decision_counter += 1
+    entry = {
+        "id": f"dec-{_decision_counter}",
+        "recommendation_id": recommendation_id,
+        "keyword": snapshot.get("keyword", ""),
+        "campaign": snapshot.get("campaign", ""),
+        "action": snapshot.get("action", ""),
+        "reason": snapshot.get("reason", ""),
+        "decision": decision,
+        "decided_at": datetime.utcnow().isoformat() + "Z",
+        "recommendation_snapshot": snapshot,
+    }
+    _decision_log.append(entry)
+    return entry
+
+
+def get_decisions(page: int = 1, page_size: int = 50, decision_filter: Optional[str] = None) -> dict:
+    """Return paginated decision history sorted by decided_at desc."""
+    filtered = _decision_log
+    if decision_filter and decision_filter != "all":
+        filtered = [d for d in filtered if d["decision"] == decision_filter]
+    sorted_log = sorted(filtered, key=lambda x: x["decided_at"], reverse=True)
+    total = len(sorted_log)
+    start = (page - 1) * page_size
+    end = start + page_size
+    return {
+        "decisions": sorted_log[start:end],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+def delete_decision(decision_id: str) -> bool:
+    """Remove a decision by id. Returns True if found and removed."""
+    global _decision_log
+    before = len(_decision_log)
+    _decision_log = [d for d in _decision_log if d["id"] != decision_id]
+    return len(_decision_log) < before

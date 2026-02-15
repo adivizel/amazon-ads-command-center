@@ -145,6 +145,33 @@ def list_recommendations(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# ── Decision Log ──────────────────────────────────────────
+
+class DecisionCreate(BaseModel):
+    recommendation_id: str
+    decision: str  # 'approved' | 'dismissed'
+
+
+@app.post("/api/v1/decisions")
+def create_decision(body: DecisionCreate):
+    if body.decision not in ("approved", "dismissed"):
+        raise HTTPException(400, "decision must be 'approved' or 'dismissed'")
+    result = data_service.create_decision(body.recommendation_id, body.decision)
+    return _json_response(result)
+
+
+@app.get("/api/v1/decisions")
+def list_decisions(page: int = 1, page_size: int = 50, filter: str = "all"):
+    return _json_response(data_service.get_decisions(page, page_size, filter))
+
+
+@app.delete("/api/v1/decisions/{decision_id}")
+def delete_decision(decision_id: str):
+    if not data_service.delete_decision(decision_id):
+        raise HTTPException(404, f"Decision '{decision_id}' not found")
+    return {"ok": True}
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok"}

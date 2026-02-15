@@ -179,8 +179,22 @@ export default function RecommendationsPage() {
     })
     .filter((r) => !dismissed.has(r.id));
 
-  const handleApprove = (id: string) => setApproved((prev) => new Set(prev).add(id));
-  const handleDismiss = (id: string) => setDismissed((prev) => new Set(prev).add(id));
+  const handleApprove = (id: string) => {
+    setApproved((prev) => new Set(prev).add(id));
+    fetchApi("/api/v1/decisions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recommendation_id: id, decision: "approved" }),
+    }).catch(() => {});
+  };
+  const handleDismiss = (id: string) => {
+    setDismissed((prev) => new Set(prev).add(id));
+    fetchApi("/api/v1/decisions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recommendation_id: id, decision: "dismissed" }),
+    }).catch(() => {});
+  };
   const toggleBulkSelect = (id: string) => {
     setSelectedForBulk((prev) => {
       const next = new Set(prev);

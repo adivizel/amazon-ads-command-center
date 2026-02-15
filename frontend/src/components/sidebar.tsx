@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, BarChart3, Settings, Zap } from "lucide-react";
+import { LayoutDashboard, BarChart3, Settings, Zap, ClipboardList, Lightbulb, Ban } from "lucide-react";
 
 const navItems = [
   { href: "/", label: "Portfolio", icon: LayoutDashboard },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/recommendations", label: "Recommendations", icon: Lightbulb },
+  { href: "/negatives", label: "Negatives", icon: Ban },
+  { href: "/decision-log", label: "Decision Log", icon: ClipboardList },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

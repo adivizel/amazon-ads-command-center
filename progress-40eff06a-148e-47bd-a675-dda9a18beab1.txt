@@ -50,3 +50,41 @@ Started: 2026-02-15
 - Files changed: api/data_service.py, api/main.py, tests/test_granularity.py (new)
 - **Learnings:** pd.isocalendar() returns UInt32 types that need .astype(int); weekday offset trick for Monday calculation
 ---
+
+## 2026-02-15 16:25 - US-006: Update Recommendations page with v2 fields
+- Added `/api/v1/recommendations` endpoint with portfolio and action filters
+- Added `confidence_level`, `is_learning`, `waterfall_agreement` derived fields to `_rec_to_dict()`
+- Rewrote frontend Recommendations page: confidence badges (LOW/MEDIUM/HIGH), action type icons (BID_DOWN/BID_UP/NEGATIVE_CANDIDATE/MANUAL_REVIEW etc.), waterfall agreement dots, learning mode blue cards with GraduationCap
+- Filter bar: All, Bid Down, Bid Up, Negative, Learning, Manual Review
+- Fixed pre-existing build errors: added getDefaultDates/fmtRoas to api.ts, FiltersProvider to layout, recharts formatter type casts
+- Files changed: api/main.py, api/data_service.py, frontend/src/app/recommendations/page.tsx, frontend/src/lib/api.ts, frontend/src/app/layout.tsx, frontend/src/app/analytics/page.tsx, tests/test_recommendations_api.py
+- **Learnings:** Recharts Tooltip formatter/labelFormatter have strict types in newer versions — use `as any` cast. Layout must have FiltersProvider wrapping all pages.
+---
+
+## 2026-02-15 16:30 - US-007: Add waterfall visualization with color-coded agreement
+- Rewrote frontend/src/components/waterfall.tsx: new WaterfallV2 horizontal flow (1d→7d→30d→lifetime) with per-layer signal icons, color-coded cards, agreement summary bar, connecting arrows
+- Enhanced api/data_service.py _waterfall_agreement() to return per-layer signals (efficient/overspend/no_data/no_conv) with spend/orders data
+- Added expandable waterfall section to Recommendations page cards
+- Kept legacy WaterfallLegacy for keyword detail page backward compat
+- Files changed: frontend/src/components/waterfall.tsx, frontend/src/app/recommendations/page.tsx, api/data_service.py, tests/test_waterfall.py
+- **Learnings:** Waterfall agreement was previously computed from confidence_score heuristic; now uses actual per-layer spend/orders to determine signal type
+---
+
+## 2026-02-15 16:37 - US-008: Build Morning Brief component using dedicated API
+- Added GET /api/v1/morning-brief endpoint to api/main.py
+- Added get_morning_brief() to api/data_service.py — computes yesterday metrics, WoW changes, overnight diffs, top recs, alerts (campaigns over CPA, negative candidates)
+- Rewrote frontend/src/components/morning-brief.tsx to self-fetch from API (no more props), shows Total Sales largest, ACoS vs target, Spend, ROAS with WoW change arrows, top 3 recommendations with action icons, alerts section
+- Added MorningBrief to dashboard page (frontend/src/app/page.tsx)
+- All 7 backend tests pass, build passes with zero errors
+- **Learnings:** Recommendation dataclass uses `campaign` not `campaign_name` field
+---
+
+## 2026-02-15 16:49 - US-009: Add Daily vs Weekly toggle to dashboard
+- Added `granularity` query param to `/api/portfolio` endpoint (default: "daily")
+- Modified `get_portfolio()` in data_service.py to use 7-day lookback for weekly
+- Added glassmorphism toggle (Daily|Weekly) to Portfolio Overview page header
+- KPI labels update dynamically ("Daily Spend" vs "Weekly Spend", etc.)
+- Toggle triggers re-fetch with granularity param
+- Files changed: api/main.py, api/data_service.py, frontend/src/app/page.tsx, tests/test_granularity_toggle.py
+- **Learnings:** The portfolio endpoint already had 7d data for CPA comparison; reused the lookback pattern for weekly aggregation
+---

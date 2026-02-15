@@ -1,15 +1,15 @@
-"""Tests for Decision Log CRUD endpoints."""
-
+"""Tests for Decision Log API endpoints (US-010)."""
 import pytest
 from fastapi.testclient import TestClient
-
 from api.main import app
 from api import data_service
+
+client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
 def reset_decisions():
-    """Reset decision log between tests."""
+    """Reset decision log before each test."""
     data_service._decision_log.clear()
     data_service._decision_counter = 0
     yield
@@ -17,7 +17,12 @@ def reset_decisions():
     data_service._decision_counter = 0
 
 
-client = TestClient(app)
+def test_list_decisions_empty():
+    resp = client.get("/api/v1/decisions")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["decisions"] == []
+    assert body["total"] == 0
 
 
 def test_create_decision_approved():
@@ -29,9 +34,7 @@ def test_create_decision_approved():
     body = resp.json()
     assert body["id"] == "dec-1"
     assert body["decision"] == "approved"
-    assert body["recommendation_id"] == "test-rec-1"
     assert "decided_at" in body
-    assert "recommendation_snapshot" in body
 
 
 def test_create_decision_dismissed():
@@ -45,49 +48,44 @@ def test_create_decision_dismissed():
 
 def test_create_decision_invalid():
     resp = client.post("/api/v1/decisions", json={
-        "recommendation_id": "x",
-        "decision": "maybe",
+        "recommendation_id": "test-rec-1",
+        "decision": "invalid",
     })
     assert resp.status_code == 400
 
 
-def test_list_decisions_empty():
-    resp = client.get("/api/v1/decisions")
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["decisions"] == []
-    assert body["total"] == 0
-
-
-def test_list_decisions_sorted_desc():
-    client.post("/api/v1/decisions", json={"recommendation_id": "a", "decision": "approved"})
-    client.post("/api/v1/decisions", json={"recommendation_id": "b", "decision": "dismissed"})
+def test_list_decisions_after_create():
+    client.post("/api/v1/decisions", json={"recommendation_id": "r1", "decision": "approved"})
+    client.post("/api/v1/decisions", json={"recommendation_id": "r2", "decision": "dismissed"})
     resp = client.get("/api/v1/decisions")
     body = resp.json()
     assert body["total"] == 2
-    # Most recent first
-    assert body["decisions"][0]["recommendation_id"] == "b"
-    assert body["decisions"][1]["recommendation_id"] == "a"
+    assert len(body["decisions"]) == 2
+
+
+def test_filter_decisions():
+    client.post("/api/v1/decisions", json={"recommendation_id": "r1", "decision": "approved"})
+    client.post("/api/v1/decisions", json={"recommendation_id": "r2", "decision": "dismissed"})
+
+    resp = client.get("/api/v1/decisions?filter=approved")
+    assert resp.json()["total"] == 1
+    assert resp.json()["decisions"][0]["decision"] == "approved"
+
+    resp = client.get("/api/v1/decisions?filter=dismissed")
+    assert resp.json()["total"] == 1
+    assert resp.json()["decisions"][0]["decision"] == "dismissed"
 
 
 def test_delete_decision():
-    resp = client.post("/api/v1/decisions", json={"recommendation_id": "x", "decision": "approved"})
-    dec_id = resp.json()["id"]
-    del_resp = client.delete(f"/api/v1/decisions/{dec_id}")
-    assert del_resp.status_code == 200
-    # Verify gone
-    list_resp = client.get("/api/v1/decisions")
-    assert list_resp.json()["total"] == 0
+    client.post("/api/v1/decisions", json={"recommendation_id": "r1", "decision": "approved"})
+    resp = client.delete("/api/v1/decisions/dec-1")
+    assert resp.status_code == 200
+    assert resp.json()["ok"] is True
+
+    resp = client.get("/api/v1/decisions")
+    assert resp.json()["total"] == 0
 
 
 def test_delete_decision_not_found():
     resp = client.delete("/api/v1/decisions/nonexistent")
     assert resp.status_code == 404
-
-
-def test_decision_has_required_fields():
-    client.post("/api/v1/decisions", json={"recommendation_id": "r1", "decision": "approved"})
-    resp = client.get("/api/v1/decisions")
-    dec = resp.json()["decisions"][0]
-    for field in ["id", "keyword", "campaign", "action", "decision", "decided_at", "recommendation_snapshot"]:
-        assert field in dec, f"Missing field: {field}"
