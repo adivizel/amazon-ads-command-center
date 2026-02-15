@@ -22,3 +22,12 @@
 - Files changed: src/components/PricingSection.tsx, PricingSection.test.ts, src/app/page.tsx
 - Build passes, typecheck passes, 10 tests pass
 ---
+
+## 2026-02-15 14:22 - US-010: Scroll animations with Intersection Observer
+- Created useScrollAnimation hook with IntersectionObserver, prefers-reduced-motion support
+- Created ScrollAnimationWrapper component with Tailwind opacity/translateY transitions
+- Wrapped all sections (except Hero) in page.tsx with ScrollAnimationWrapper
+- Files: src/hooks/useScrollAnimation.ts, src/hooks/useScrollAnimation.test.ts, src/components/ScrollAnimationWrapper.tsx, src/app/page.tsx
+- Build passes, typecheck passes, 13 tests pass
+- **Learnings:** Hooks go in src/hooks/ directory
+---
