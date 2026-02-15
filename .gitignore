@@ -12,3 +12,4 @@ dist/
 *.log
 coverage/
 .nyc_output/
+dr-brace-landing/tsconfig.tsbuildinfo

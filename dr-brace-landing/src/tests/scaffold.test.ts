@@ -3,6 +3,9 @@ import * as assert from "node:assert";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
+import { fileURLToPath } from "node:url";
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, "../..");
 
 describe("US-001: Project scaffold", () => {
@@ -31,8 +34,8 @@ describe("US-001: Project scaffold", () => {
       "utf-8"
     );
     const sections = [
-      "Hero", "SocialProof", "ProblemAgitateSolve", "Features",
-      "BeforeAfter", "BundlePricing", "FAQ", "TrustBadges",
+      "Hero", "SocialProof", "PASSection", "Features",
+      "BeforeAfter", "PricingSection", "FAQSection", "TrustBadges",
       "Guarantee", "Footer",
     ];
     for (const s of sections) {
@@ -42,8 +45,8 @@ describe("US-001: Project scaffold", () => {
 
   it("all 10 component files exist", () => {
     const sections = [
-      "Hero", "SocialProof", "ProblemAgitateSolve", "Features",
-      "BeforeAfter", "BundlePricing", "FAQ", "TrustBadges",
+      "Hero", "SocialProof", "PASSection", "Features",
+      "BeforeAfter", "PricingSection", "FAQSection", "TrustBadges",
       "Guarantee", "Footer",
     ];
     for (const s of sections) {
